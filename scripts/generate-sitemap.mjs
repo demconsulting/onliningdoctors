@@ -2,18 +2,19 @@ const SITE_URL = "https://doctorsonlining.com";
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL;
 const SUPABASE_PUBLISHABLE_KEY = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
-const today = new Date().toISOString();
+
 
 const staticPages = [
-  { path: "/", priority: "1.0", changefreq: "daily", lastmod: today },
-  { path: "/doctors", priority: "0.9", changefreq: "daily", lastmod: today },
-  { path: "/about", priority: "0.7", changefreq: "monthly", lastmod: today },
-  { path: "/contact", priority: "0.7", changefreq: "monthly", lastmod: today },
-  { path: "/doctor-benefits", priority: "0.7", changefreq: "monthly", lastmod: today },
-  { path: "/terms", priority: "0.4", changefreq: "monthly", lastmod: today },
-  { path: "/privacy", priority: "0.4", changefreq: "monthly", lastmod: today },
-  { path: "/refund-policy", priority: "0.4", changefreq: "monthly", lastmod: today },
-  { path: "/sitemap.html", priority: "0.3", changefreq: "weekly", lastmod: today },
+  { path: "/", priority: "1.0", changefreq: "daily" },
+  { path: "/doctors", priority: "0.9", changefreq: "daily" },
+  { path: "/about", priority: "0.7", changefreq: "monthly" },
+  { path: "/contact", priority: "0.7", changefreq: "monthly" },
+  { path: "/doctor-benefits", priority: "0.7", changefreq: "monthly" },
+  { path: "/wellness-plus", priority: "0.7", changefreq: "monthly" },
+  { path: "/terms", priority: "0.4", changefreq: "monthly" },
+  { path: "/privacy", priority: "0.4", changefreq: "monthly" },
+  { path: "/refund-policy", priority: "0.4", changefreq: "monthly" },
+  { path: "/sitemap.html", priority: "0.3", changefreq: "weekly" },
 ];
 
 const escapeXml = (value) =>
@@ -30,43 +31,19 @@ async function fetchAllDoctors() {
     return [];
   }
 
-  const pageSize = 1000;
-  let start = 0;
-  let total = Infinity;
-  const doctors = [];
-
-  while (start < total) {
-    const end = start + pageSize - 1;
-    const response = await fetch(
-      `${SUPABASE_URL}/rest/v1/doctors?select=profile_id,updated_at&is_verified=eq.true&is_suspended=eq.false&order=updated_at.desc.nullslast`,
-      {
-        headers: {
-          apikey: SUPABASE_PUBLISHABLE_KEY,
-          Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
-          Range: `${start}-${end}`,
-          Prefer: "count=exact",
-        },
-      }
-    );
-
-    if (!response.ok) {
-      throw new Error(`Supabase sitemap fetch failed: ${response.status} ${response.statusText}`);
-    }
-
-    const contentRange = response.headers.get("content-range");
-    if (contentRange) {
-      const [, totalCount] = contentRange.split("/");
-      total = Number(totalCount) || 0;
-    } else {
-      total = 0;
-    }
-
-    const batch = await response.json();
-    doctors.push(...batch);
-
-    if (batch.length < pageSize) break;
-    start += pageSize;
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/list_public_doctors`, {
+    method: "POST",
+    headers: {
+      apikey: SUPABASE_PUBLISHABLE_KEY,
+      Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: "{}",
+  });
+  if (!response.ok) {
+    throw new Error(`Supabase sitemap fetch failed: ${response.status} ${response.statusText}`);
   }
+  const doctors = await response.json();
 
   return doctors
     .filter((doctor) => doctor?.profile_id)
@@ -74,7 +51,7 @@ async function fetchAllDoctors() {
       path: `/doctors/${doctor.profile_id}`,
       priority: "0.8",
       changefreq: "daily",
-      lastmod: doctor.updated_at || today,
+      lastmod: doctor.updated_at || undefined,
     }));
 }
 
@@ -87,7 +64,7 @@ async function generateSitemap() {
 
   const urls = [...staticPages, ...doctorPages]
     .map(
-      ({ path, lastmod, changefreq, priority }) => `  <url>\n    <loc>${escapeXml(`${SITE_URL}${path}`)}</loc>\n    <lastmod>${escapeXml(lastmod)}</lastmod>\n    <changefreq>${changefreq}</changefreq>\n    <priority>${priority}</priority>\n  </url>`
+      ({ path, lastmod, changefreq, priority }) => `  <url>\n    <loc>${escapeXml(`${SITE_URL}${path}`)}</loc>${lastmod ? `\n    <lastmod>${escapeXml(lastmod)}</lastmod>` : ""}\n    <changefreq>${changefreq}</changefreq>\n    <priority>${priority}</priority>\n  </url>`
     )
     .join("\n");
 
