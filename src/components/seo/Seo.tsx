@@ -6,6 +6,7 @@ interface SeoProps {
   path: string;
   image?: string;
   noIndex?: boolean;
+  jsonLd?: Record<string, unknown>;
 }
 
 const SITE_NAME = "Doctors Onlining";
@@ -43,7 +44,7 @@ const upsertLink = (rel: string, href: string, attrs: Record<string, string> = {
   Object.entries(attrs).forEach(([k, v]) => element?.setAttribute(k, v));
 };
 
-const Seo = ({ title, description, path, image = DEFAULT_IMAGE, noIndex = false }: SeoProps) => {
+const Seo = ({ title, description, path, image = DEFAULT_IMAGE, noIndex = false, jsonLd }: SeoProps) => {
   useEffect(() => {
     const canonicalUrl = `${SITE_URL}${path}`;
     document.title = title;
@@ -73,6 +74,17 @@ const Seo = ({ title, description, path, image = DEFAULT_IMAGE, noIndex = false 
     upsertMeta('meta[name="twitter:description"]', { name: "twitter:description", content: description });
     upsertMeta('meta[name="twitter:image"]', { name: "twitter:image", content: image });
   }, [description, image, noIndex, path, title]);
+
+  const jsonLdText = jsonLd ? JSON.stringify(jsonLd).replace(/</g, "\\u003c") : "";
+  useEffect(() => {
+    if (!jsonLdText) return;
+    const el = document.createElement("script");
+    el.type = "application/ld+json";
+    el.setAttribute("data-seo-page", "true");
+    el.text = jsonLdText;
+    document.head.appendChild(el);
+    return () => el.remove();
+  }, [jsonLdText]);
 
   return null;
 };

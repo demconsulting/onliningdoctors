@@ -7,6 +7,7 @@ import Seo from "@/components/seo/Seo";
 import { Loader2 } from "lucide-react";
 
 interface DoctorEntry {
+  slug?: string | null;
   profile_id: string;
   full_name: string | null;
   specialty?: { name: string | null } | null;
@@ -111,7 +112,7 @@ const Sitemap = () => {
               {doctors.map((d) => (
                 <li key={d.profile_id}>
                   <Link
-                    to={`/doctors/${d.profile_id}`}
+                    to={`/doctors/${d.slug || d.profile_id}`}
                     className="text-primary hover:underline"
                   >
                     {d.full_name || "Doctor"}

@@ -115,7 +115,7 @@ const Index = () => {
   return (
     <div className="min-h-screen flex flex-col">
       <Seo
-        title="Online Doctors South Africa | Talk to a Doctor Online 24/7"
+        title="Find a Doctor Online in South Africa | Doctors Onlining"
         description="Consult qualified online doctors in South Africa. Book a doctor online for secure video consultations, prescriptions and non-emergency healthcare — anytime, anywhere."
         path="/"
       />

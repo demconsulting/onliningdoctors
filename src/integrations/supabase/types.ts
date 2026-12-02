@@ -7751,6 +7751,7 @@ export type Database = {
           experience_years: number
           full_name: string
           hospital_affiliation: string
+          hpcsa_number: string
           id: string
           is_available: boolean
           is_verified: boolean
@@ -7759,6 +7760,7 @@ export type Database = {
           practice_name: string
           profile_id: string
           rating: number
+          slug: string
           specialty: Json
           specialty_id: string
           suburb: string

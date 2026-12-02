@@ -48,7 +48,7 @@ async function fetchAllDoctors() {
   return doctors
     .filter((doctor) => doctor?.profile_id)
     .map((doctor) => ({
-      path: `/doctors/${doctor.profile_id}`,
+      path: `/doctors/${doctor.slug || doctor.profile_id}`,
       priority: "0.8",
       changefreq: "daily",
       lastmod: doctor.updated_at || undefined,

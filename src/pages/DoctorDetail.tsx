@@ -33,6 +33,8 @@ interface DoctorData {
   hospital_affiliation: string | null;
   education: string | null;
   license_number?: string | null;
+  hpcsa_number?: string | null;
+  slug?: string | null;
   profile: { full_name: string | null; avatar_url: string | null; city: string | null; country: string | null } | null;
   specialty: { name: string; icon: string | null } | null;
 }
@@ -73,20 +75,25 @@ const DoctorDetail = () => {
   useEffect(() => {
     if (!id) return;
     const fetch = async () => {
-      const [docRes, availRes, tierRes] = await Promise.all([
-        supabase
-          .rpc("list_public_doctors")
-          .eq("profile_id", id)
-          .maybeSingle(),
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+      const docRes = await (supabase.rpc("list_public_doctors") as any)
+        .eq(isUuid ? "profile_id" : "slug", id)
+        .maybeSingle();
+      const profileId = (docRes.data as any)?.profile_id;
+      if (!profileId) { setLoading(false); return; }
+      if (isUuid && (docRes.data as any)?.slug) {
+        window.history.replaceState(null, "", `/doctors/${(docRes.data as any).slug}`);
+      }
+      const [availRes, tierRes] = await Promise.all([
         supabase
           .from("doctor_availability")
           .select("day_of_week, start_time, end_time, is_available")
-          .eq("doctor_id", id)
+          .eq("doctor_id", profileId)
           .order("day_of_week"),
         supabase
           .from("doctor_pricing_tiers")
           .select("*")
-          .eq("doctor_id", id)
+          .eq("doctor_id", profileId)
           .eq("is_active", true)
           .order("price"),
       ]);
@@ -142,8 +149,23 @@ const DoctorDetail = () => {
 
   const name = doctor.profile?.full_name || "Doctor";
   const initials = name.split(" ").map(n => n[0]).join("").slice(0, 2).toUpperCase();
-  const displayName = `${doctor.title || "Dr."} ${name}`;
-  const seoTitle = `${displayName} | ${doctor.specialty?.name || "Doctor"} Online Consultation`;
+  const displayName = /^dr\.?\s/i.test(name) ? name : `${doctor.title || "Dr."} ${name}`;
+  const specialtyName = doctor.specialty?.name || "General Practitioner";
+  const seoTitle = `${displayName} – ${specialtyName} | Book Online Consultation on Doctors Onlining`;
+  const hpcsa = doctor.hpcsa_number?.trim() || "";
+  const profilePath = `/doctors/${doctor.slug || doctor.profile_id}`;
+  const physicianJsonLd: Record<string, unknown> = {
+    "@context": "https://schema.org",
+    "@type": "Physician",
+    name: displayName,
+    url: `https://doctorsonlining.com${profilePath}`,
+    medicalSpecialty: specialtyName,
+    ...(doctor.profile?.avatar_url ? { image: doctor.profile.avatar_url } : {}),
+    ...(hpcsa ? { identifier: { "@type": "PropertyValue", propertyID: "HPCSA", name: "HPCSA Registration Number", value: hpcsa } } : {}),
+    ...(doctor.profile?.city ? { address: { "@type": "PostalAddress", addressLocality: doctor.profile.city, addressCountry: doctor.profile.country || "ZA" } } : {}),
+    ...(doctor.consultation_fee != null ? { makesOffer: { "@type": "Offer", name: "Online video consultation", price: Number(doctor.consultation_fee).toFixed(2), priceCurrency: "ZAR", url: `https://doctorsonlining.com/dashboard?tab=book&doctor=${doctor.profile_id}` } } : {}),
+    potentialAction: { "@type": "ReserveAction", target: `https://doctorsonlining.com/dashboard?tab=book&doctor=${doctor.profile_id}` },
+  };
   const seoDescription = `${displayName}${doctor.specialty?.name ? ` is a ${doctor.specialty.name}` : ""} on Doctors Onlining, offering secure video consultations for non-emergency care${doctor.profile?.country ? ` in ${doctor.profile.country}` : ""}.`;
 
   return (
@@ -151,7 +173,8 @@ const DoctorDetail = () => {
       <Seo
         title={seoTitle}
         description={seoDescription}
-        path={`/doctors/${doctor.profile_id}`}
+        path={profilePath}
+        jsonLd={physicianJsonLd}
         image={doctor.profile?.avatar_url || undefined}
       />
       <Navbar />
@@ -183,6 +206,21 @@ const DoctorDetail = () => {
 
                 {doctor.specialty?.name && (
                   <p className="mt-1 text-sm font-medium text-primary">{doctor.specialty.name}</p>
+                )}
+                {hpcsa && (
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <div className="mt-2 inline-flex flex-col">
+                          <Badge variant="outline" className="w-fit gap-1.5 border-primary/30 bg-primary/10 text-primary">
+                            <ShieldCheck className="h-3.5 w-3.5" /> HPCSA Verified • Reg No: {hpcsa}
+                          </Badge>
+                          <span className="mt-1 text-xs text-muted-foreground">Verified practicing registration with the Health Professions Council of South Africa.</span>
+                        </div>
+                      </TooltipTrigger>
+                      <TooltipContent>Verified practicing registration with the Health Professions Council of South Africa.</TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
                 )}
 
                 <div className="mt-2 flex flex-wrap items-center gap-4 text-sm text-muted-foreground">

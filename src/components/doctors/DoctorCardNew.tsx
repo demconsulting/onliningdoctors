@@ -19,6 +19,8 @@ interface Doctor {
   languages: string[] | null;
   hospital_affiliation: string | null;
   license_number?: string | null;
+  hpcsa_number?: string | null;
+  slug?: string | null;
   accepted_payment_method?: "medical_aid_only" | "card_only" | "both" | null;
   profile: { full_name: string | null; avatar_url: string | null; city: string | null; suburb: string | null; country: string | null } | null;
   specialty: { name: string; icon: string | null } | null;
@@ -97,6 +99,11 @@ const DoctorCardNew = ({ doctor, onBookNextAvailable }: DoctorCardNewProps) => {
             <h3 className="font-display text-lg font-bold text-foreground truncate">{displayName}</h3>
             {doctor.specialty?.name && (
               <p className="text-sm font-medium text-primary">{doctor.specialty.name}</p>
+            )}
+            {doctor.hpcsa_number?.trim() && (
+              <Badge variant="outline" className="mt-1 gap-1 border-primary/30 bg-primary/5 text-xs font-medium text-primary">
+                <ShieldCheck className="h-3 w-3" /> HPCSA Reg: {doctor.hpcsa_number.trim()}
+              </Badge>
             )}
           </div>
           {(doctor.total_reviews ?? 0) > 0 && (
@@ -187,7 +194,7 @@ const DoctorCardNew = ({ doctor, onBookNextAvailable }: DoctorCardNewProps) => {
             </Button>
           )}
           <Button asChild variant="outline" size="default">
-            <Link to={`/doctors/${doctor.profile_id}`}>Profile</Link>
+            <Link to={`/doctors/${doctor.slug || doctor.profile_id}`}>Profile</Link>
           </Button>
         </div>
       </CardContent>

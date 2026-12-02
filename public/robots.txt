@@ -1,15 +1,13 @@
-User-agent: Googlebot
-Allow: /
-
-User-agent: Bingbot
-Allow: /
-
-User-agent: Twitterbot
-Allow: /
-
-User-agent: facebookexternalhit
-Allow: /
-
 User-agent: *
 Allow: /
+Allow: /doctors/
+Disallow: /admin
+Disallow: /patient
+Disallow: /doctor-portal
+Disallow: /doctor-dashboard
+Disallow: /dashboard
+Disallow: /practice-dashboard
+Disallow: /practice/
+Disallow: /call/
+
 Sitemap: https://doctorsonlining.com/sitemap.xml
