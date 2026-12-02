@@ -85,7 +85,9 @@ serve(async (req) => {
           .maybeSingle();
 
         if (payment) {
-          const matches = Math.abs(Number(payment.amount) - paid) <= 0.01;
+          const currencyOk = !payment.currency || !tx.currency ||
+        String(payment.currency).toUpperCase() === String(tx.currency).toUpperCase();
+      const matches = tx.reference === reference && currencyOk && Math.abs(Number(payment.amount) - paid) <= 0.01;
           await admin
             .from("payments")
             .update({
@@ -233,12 +235,13 @@ serve(async (req) => {
 
       const { data: payment } = await admin
         .from("payments")
-        .select("id, amount, payer_id, website_invoice_id")
+        .select("id, amount, currency, status, payer_id, website_invoice_id")
         .eq("paystack_reference", reference)
         .eq("business_unit", CONTEXT)
         .maybeSingle();
       if (!payment) return json({ error: "Payment not found" }, 404);
       if (payment.payer_id !== user.id) return json({ error: "Forbidden" }, 403);
+      if (payment.status !== "pending") return json({ status: payment.status });
 
       const res = await fetch(`${PAYSTACK_BASE}/transaction/verify/${encodeURIComponent(String(reference))}`, {
         headers: { Authorization: `Bearer ${SECRET}` },
@@ -248,10 +251,12 @@ serve(async (req) => {
 
       const tx = data.data;
       const paid = (tx.amount ?? 0) / 100;
-      const matches = Math.abs(Number(payment.amount) - paid) <= 0.01;
+      const currencyOk = !payment.currency || !tx.currency ||
+        String(payment.currency).toUpperCase() === String(tx.currency).toUpperCase();
+      const matches = tx.reference === reference && currencyOk && Math.abs(Number(payment.amount) - paid) <= 0.01;
       const status = tx.status === "success" && matches ? "success" : "failed";
 
-      await admin
+      const { data: updatedRows } = await admin
         .from("payments")
         .update({
           status,
@@ -260,9 +265,11 @@ serve(async (req) => {
           fee_amount: tx.fees ? tx.fees / 100 : null,
           metadata: { ...tx, amount_match: matches },
         })
-        .eq("id", payment.id);
+        .eq("id", payment.id)
+        .eq("status", "pending")
+        .select("id");
 
-      if (status === "success" && payment.website_invoice_id) {
+      if (status === "success" && payment.website_invoice_id && updatedRows && updatedRows.length > 0) {
         await admin
           .from("website_invoices")
           .update({ status: "paid", paid_at: tx.paid_at || new Date().toISOString(), payment_reference: reference })

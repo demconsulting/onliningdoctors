@@ -81,7 +81,12 @@ serve(async (req) => {
     }
 
     // Resolve recipient + doctor name + missing items
-    let recipient = testRecipient || "";
+    // SECURITY: test emails only go to the signed-in admin's own address.
+    const adminEmail = (claimsData?.claims?.email as string | undefined) || "";
+    if (testRecipient && !adminEmail) {
+      return new Response(JSON.stringify({ error: "Your account has no email for test sends" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    let recipient = testRecipient ? adminEmail : "";
     let doctorName = "Doctor";
     let doctorIdForLog = doctorProfileId || null;
 

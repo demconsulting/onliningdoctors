@@ -344,12 +344,22 @@ serve(async (req) => {
       // In test mode, Paystack typically only supports NGN.
       // In live mode, use the admin-configured supported currencies.
       const adminCurrencies = (payConfig?.supported_currencies as string[]) || ["NGN"];
-      const requestedCurrency = (currency || "NGN").toUpperCase();
+      // SECURITY: currency is derived from the doctor's registered country,
+      // never from the client request.
+      const { data: doctorProfile } = await supabaseAdmin
+        .from("profiles").select("country").eq("id", doctor_id).maybeSingle();
+      const countryKey = String(doctorProfile?.country || "").trim().toLowerCase();
+      const countryCurrency: Record<string, string> = {
+        "south africa": "ZAR", za: "ZAR", nigeria: "NGN", ng: "NGN",
+        ghana: "GHS", gh: "GHS", kenya: "KES", ke: "KES",
+      };
+      const requestedCurrency = countryCurrency[countryKey] || adminCurrencies[0] || "ZAR";
+      void currency;
       const finalCurrency = mode === "test"
         ? "NGN"
         : adminCurrencies.includes(requestedCurrency)
           ? requestedCurrency
-          : adminCurrencies[0] || "NGN";
+          : adminCurrencies[0] || "ZAR";
 
       console.log("Payment init:", { mode, requestedCurrency, finalCurrency });
 
@@ -545,7 +555,7 @@ serve(async (req) => {
       // amount before confirming.
       const { data: existingPayment } = await serviceClient
         .from("payments")
-        .select("appointment_id, amount, patient_id, doctor_id, metadata, platform_fee_amount, doctor_net_amount")
+        .select("appointment_id, amount, currency, status, patient_id, doctor_id, metadata, platform_fee_amount, doctor_net_amount")
         .eq("paystack_reference", reference)
         .maybeSingle();
 
@@ -564,9 +574,21 @@ serve(async (req) => {
         );
       }
 
+      // Already settled (e.g. by the signed webhook): never re-process.
+      if (existingPayment.status !== "pending") {
+        return new Response(
+          JSON.stringify({ status: existingPayment.status }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
       const paidAmount = (txData.amount ?? 0) / 100;
+      const currencyMatches = !existingPayment.currency || !txData.currency ||
+        String(existingPayment.currency).toUpperCase() === String(txData.currency).toUpperCase();
       const amountMatches =
         existingPayment &&
+        txData.reference === reference &&
+        currencyMatches &&
         Math.abs(Number(existingPayment.amount) - paidAmount) <= 0.01;
 
       const newStatus =
@@ -626,6 +648,7 @@ serve(async (req) => {
           metadata: { ...txData, amount_match: amountMatches, ...(directSettlement ? { settlement_mode: "paystack_split" } : {}) },
         })
         .eq("paystack_reference", reference)
+        .eq("status", "pending")
         .select("appointment_id");
 
       // Confirm the appointment only if payment succeeded AND amount matches

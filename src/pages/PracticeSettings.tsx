@@ -55,7 +55,11 @@ const PracticeSettings = () => {
     if (!practice || !isManager) return;
     if (form.bhf_number.trim().length > 50) { toast.error("BHF number must be 50 characters or fewer"); return; }
     setSaving(true);
-    const { error } = await supabase.from("practices").update({ ...form, bhf_number: form.bhf_number.trim() || null }).eq("id", practice.id);
+    const { error } = await supabase.from("practices").update((() => {
+      const { nurses_can_support_consultations, is_active, ...managerFields } = form;
+      const base = { ...managerFields, bhf_number: form.bhf_number.trim() || null };
+      return isOwner ? { ...base, nurses_can_support_consultations, is_active } : base;
+    })()).eq("id", practice.id);
     setSaving(false);
     if (error) { toast.error(error.message); return; }
     toast.success("Settings saved");
