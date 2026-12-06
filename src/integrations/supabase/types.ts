@@ -754,12 +754,15 @@ export type Database = {
       contact_enquiries: {
         Row: {
           assigned_to: string | null
+          auto_flagged: boolean
           budget_range: string | null
           care_plan_interest: string | null
           company: string | null
           country: string | null
           created_at: string
           email: string
+          enquiry_type: string
+          flag_reason: string | null
           full_name: string
           id: string
           internal_notes: string | null
@@ -775,12 +778,15 @@ export type Database = {
         ComputedFields: never
         Insert: {
           assigned_to?: string | null
+          auto_flagged?: boolean
           budget_range?: string | null
           care_plan_interest?: string | null
           company?: string | null
           country?: string | null
           created_at?: string
           email: string
+          enquiry_type?: string
+          flag_reason?: string | null
           full_name: string
           id?: string
           internal_notes?: string | null
@@ -795,12 +801,15 @@ export type Database = {
         }
         Update: {
           assigned_to?: string | null
+          auto_flagged?: boolean
           budget_range?: string | null
           care_plan_interest?: string | null
           company?: string | null
           country?: string | null
           created_at?: string
           email?: string
+          enquiry_type?: string
+          flag_reason?: string | null
           full_name?: string
           id?: string
           internal_notes?: string | null
@@ -7776,11 +7785,32 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Database["public"]["Enums"]["app_permission"][]
       }
+      nalavation_admin_delete_portfolio: {
+        Args: { site_id: string }
+        Returns: boolean
+      }
+      nalavation_admin_list_coupons: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      nalavation_admin_save_coupon: { Args: { payload: Json }; Returns: Json }
+      nalavation_admin_save_portfolio: {
+        Args: { payload: Json }
+        Returns: Json
+      }
       nalavation_claim_subscription: {
         Args: { reference: string }
         Returns: boolean
       }
+      nalavation_coupon_lookup: {
+        Args: { p_code: string; p_rate_key: string; p_sector: string }
+        Returns: Json
+      }
       nalavation_create_order: { Args: { payload: Json }; Returns: Json }
+      nalavation_list_portfolio: {
+        Args: { published_only: boolean }
+        Returns: Json
+      }
       nalavation_log_audit: {
         Args: {
           _action: string
@@ -7819,6 +7849,7 @@ export type Database = {
         }
         Returns: string
       }
+      nalavation_submit_enquiry: { Args: { payload: Json }; Returns: string }
       nalavation_update_order: {
         Args: { patch: Json; reference: string }
         Returns: Json
