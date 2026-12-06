@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/lib/currency";
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { supabase } from "@/integrations/supabase/client";
@@ -118,7 +119,7 @@ const ReferralCenter = ({ user }: { user: SupaUser }) => {
   }
 
   const currency = stats?.currency || "ZAR";
-  const fmt = (n: number) => new Intl.NumberFormat(undefined, { style: "currency", currency }).format(n || 0);
+  const fmt = (n: number) => formatCurrency(n, currency);
 
   return (
     <div className="space-y-6">
@@ -197,7 +198,7 @@ const ReferralCenter = ({ user }: { user: SupaUser }) => {
                         <TableCell><Badge variant={meta.variant}>{meta.label}</Badge></TableCell>
                         <TableCell className="text-right">
                           {r.reward_amount && r.reward_amount > 0
-                            ? new Intl.NumberFormat(undefined, { style: "currency", currency: r.reward_currency || currency }).format(r.reward_amount)
+                            ? formatCurrency(r.reward_amount, r.reward_currency || currency)
                             : "—"}
                         </TableCell>
                       </TableRow>

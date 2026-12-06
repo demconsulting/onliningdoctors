@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Loader2, CalendarClock, User as UserIcon, ShieldCheck, CreditCard, HeartPulse, Clock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { getCurrencySymbol, COUNTRY_CURRENCY } from "@/lib/currency";
+import { formatCurrency, getCurrencyCode } from "@/lib/currency";
 import { format, addDays, isSameDay } from "date-fns";
 import { cn } from "@/lib/utils";
 import type { Doctor } from "./DoctorCardNew";
@@ -29,18 +29,6 @@ interface Slot {
 }
 
 const DAYS_HORIZON = 15;
-
-const countryCodeFor = (country?: string | null): string | null => {
-  if (!country) return null;
-  if (country.length === 2) return country.toUpperCase();
-  const map: Record<string, string> = {
-    "South Africa": "ZA", "Nigeria": "NG", "Kenya": "KE", "Ghana": "GH",
-    "Tanzania": "TZ", "Uganda": "UG", "Egypt": "EG", "Ethiopia": "ET",
-    "Rwanda": "RW", "United States": "US", "United Kingdom": "GB", "India": "IN",
-    "Botswana": "BW", "Zimbabwe": "ZW", "Mozambique": "MZ", "Namibia": "NA",
-  };
-  return map[country] || null;
-};
 
 const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDrawerProps) => {
   const { toast } = useToast();
@@ -143,9 +131,7 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
   }, [slots]);
 
   const doctorCountry = doctor?.profile?.country ?? null;
-  const currencySymbol = getCurrencySymbol(doctorCountry);
-  const dCode = countryCodeFor(doctorCountry);
-  const currencyCode = (dCode && COUNTRY_CURRENCY[dCode]?.currency) || "NGN";
+  const currencyCode = getCurrencyCode(doctorCountry);
   const fee = doctor?.consultation_fee != null ? Number(doctor.consultation_fee) : 0;
   const acceptedPm = (doctor as any)?.accepted_payment_method || "both";
   const allowCard = acceptedPm === "card_only" || acceptedPm === "both";
@@ -305,7 +291,7 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
           </SheetTitle>
           <SheetDescription className="text-left">
             {fee > 0 ? (
-              <span className="text-foreground font-medium">{currencySymbol}{fee.toFixed(0)} · Online video consultation</span>
+              <span className="text-foreground font-medium">{formatCurrency(fee, doctorCountry)} · Online video consultation</span>
             ) : (
               <span>Online video consultation</span>
             )}
@@ -442,7 +428,7 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
                 {fee > 0 && (
                   <div className="flex items-center justify-between pt-1 border-t border-primary/10 mt-2">
                     <span className="text-muted-foreground">Amount</span>
-                    <span className="font-bold text-foreground">{currencySymbol}{fee.toFixed(2)} {currencyCode}</span>
+                    <span className="font-bold text-foreground">{formatCurrency(fee, doctorCountry)}</span>
                   </div>
                 )}
               </div>
@@ -467,7 +453,7 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
               ) : payMethod === "medical_aid" ? (
                 "Continue with Medical Aid"
               ) : fee > 0 ? (
-                <>Confirm &amp; Pay {currencySymbol}{fee.toFixed(0)}</>
+                <>Confirm &amp; Pay {formatCurrency(fee, doctorCountry)}</>
               ) : (
                 "Confirm Booking"
               )}

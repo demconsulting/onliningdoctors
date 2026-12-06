@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/lib/currency";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,8 +21,7 @@ interface PaymentRow {
   website_invoice_id: string | null;
 }
 
-const money = (v: number, c = "ZAR") =>
-  `${c === "ZAR" ? "R" : c + " "}${Number(v || 0).toLocaleString("en-ZA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const money = (v: number, c = "ZAR") => formatCurrency(v, c);
 
 const statusVariant = (s: string) => (s === "success" ? "default" : s === "failed" ? "destructive" : "secondary");
 

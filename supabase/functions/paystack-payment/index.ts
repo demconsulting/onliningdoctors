@@ -1,6 +1,8 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { buildDirectSplit, isDirectSettlement } from "./split.ts";
+import { consultationCurrency } from "./currency.ts";
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
 // Only allow payment return URLs on our own domains
 function safeCallbackUrl(raw: unknown): string | undefined {
@@ -21,11 +23,6 @@ function safeCallbackUrl(raw: unknown): string | undefined {
 }
 
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
-};
 
 const PAYSTACK_BASE = "https://api.paystack.co";
 
@@ -341,27 +338,8 @@ serve(async (req) => {
       const payConfig = paymentConfig as Record<string, unknown> | null;
       const mode = envMode;
 
-      // In test mode, Paystack typically only supports NGN.
-      // In live mode, use the admin-configured supported currencies.
-      const adminCurrencies = (payConfig?.supported_currencies as string[]) || ["NGN"];
-      // SECURITY: currency is derived from the doctor's registered country,
-      // never from the client request.
-      const { data: doctorProfile } = await supabaseAdmin
-        .from("profiles").select("country").eq("id", doctor_id).maybeSingle();
-      const countryKey = String(doctorProfile?.country || "").trim().toLowerCase();
-      const countryCurrency: Record<string, string> = {
-        "south africa": "ZAR", za: "ZAR", nigeria: "NGN", ng: "NGN",
-        ghana: "GHS", gh: "GHS", kenya: "KES", ke: "KES",
-      };
-      const requestedCurrency = countryCurrency[countryKey] || adminCurrencies[0] || "ZAR";
-      void currency;
-      const finalCurrency = mode === "test"
-        ? "NGN"
-        : adminCurrencies.includes(requestedCurrency)
-          ? requestedCurrency
-          : adminCurrencies[0] || "ZAR";
-
-      console.log("Payment init:", { mode, requestedCurrency, finalCurrency });
+      const finalCurrency = consultationCurrency(mode, currency);
+      console.log("Payment init:", { mode, finalCurrency });
 
       // Convert amount to kobo/pesewas (smallest unit)
       const amountInSmallestUnit = Math.round(Number(amount) * 100);
@@ -448,7 +426,7 @@ serve(async (req) => {
         body: JSON.stringify({
           email,
           amount: amountInSmallestUnit,
-          ...(mode !== "test" ? { currency: finalCurrency } : {}),
+          currency: finalCurrency,
           reference,
           callback_url: safeCallbackUrl(callback_url),
           channels: (payConfig?.payment_methods as string[]) || ["card"],

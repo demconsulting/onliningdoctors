@@ -1,4 +1,11 @@
 # Group practice foundation
+## Consultation currency correction
+- [x] Report affected rows first: 29 NGN Doctors Onlining payments, zero payout requests; defaults already ZAR.
+- [x] Relabel only matching Doctors Onlining payments and ensure both defaults are ZAR; amounts and fee snapshots unchanged.
+- [x] Unify money displays and derive consultation currency from doctor country, not patient location or the first payment; non-consultation reports preserve explicit currency.
+- [x] Deploy explicit ZAR Paystack initialization in test/live; 64 tests pass, including both dashboard regression tests, with real public and simulated dashboard browser checks.
+- [ ] Verify real signed-in checkout and bank settlement: external Supabase provides no test sign-in session; merchant ZAR acceptance is not exercised by unit tests.
+
 ## Patient booking and appointment access
 - [x] Review and repair public schedule access without exposing private bookings or blocked-time notes; public blocked times are returned as start/end-only busy ranges, not full rows.
 - [x] Use one server-side available-slot function across directory, profile and booking screens, with country timezone conversion and reservation/appointment conflicts.

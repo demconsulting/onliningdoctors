@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/lib/currency";
 import { useMemo, useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -228,7 +229,7 @@ const ProfitabilitySimulator = () => {
     setApplyOpen(true);
   };
 
-  const fmt = (n: number) => `R ${n.toFixed(2)}`;
+  const fmt = (n: number) => formatCurrency(n, "ZAR");
 
   return (
     <Card>

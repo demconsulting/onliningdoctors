@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import ReviewForm from "@/components/reviews/ReviewForm";
 import DocumentSharingToggle from "@/components/patient/DocumentSharingToggle";
 import { loadAppointmentDisplay } from "@/lib/appointmentDisplay";
+import { formatCurrency } from "@/lib/currency";
 
 const PrescriptionView = lazy(() => import("@/components/doctor/PrescriptionView"));
 
@@ -250,7 +251,7 @@ const AppointmentList = ({ user }: AppointmentListProps) => {
                         if (!pay?.amount) return null;
                         return (
                           <span className="font-medium text-foreground">
-                            {pay.currency || ""} {Number(pay.amount).toFixed(2)}
+                            {formatCurrency(pay.amount, apt.doctor?.country)}
                           </span>
                         );
                       })()}

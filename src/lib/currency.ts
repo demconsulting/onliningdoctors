@@ -64,24 +64,29 @@ export const COUNTRY_CURRENCY: Record<string, { currency: string; currencySymbol
 };
 
 export function getCurrencySymbol(countryInput?: string | null): string {
-  if (!countryInput) return "$";
+  const currency = getCurrencyCode(countryInput);
+  return Object.values(COUNTRY_CURRENCY).find(info => info.currency === currency)?.currencySymbol ?? currency;
+}
 
-  const input = String(countryInput).trim();
-  if (!input) return "$";
+export function getCurrencyCode(countryOrCurrency?: string | null): string {
+  const input = String(countryOrCurrency ?? "").trim();
+  const countryCode = countryNameToCode[input] ?? Object.entries(countryNameToCode)
+    .find(([name]) => name.toLowerCase() === input.toLowerCase())?.[1];
+  const country = COUNTRY_CURRENCY[countryCode ?? input.toUpperCase()];
+  if (country) return country.currency;
+  const knownCurrency = Object.values(COUNTRY_CURRENCY).find(info =>
+    info.currency === input.toUpperCase() || info.currencySymbol === input);
+  return knownCurrency?.currency ?? (/^[A-Z]{3}$/.test(input.toUpperCase()) ? input.toUpperCase() : "ZAR");
+}
 
-  // If input is already a country code (2 chars), use it directly
-  if (input.length === 2) {
-    const info = COUNTRY_CURRENCY[input.toUpperCase()];
-    return info?.currencySymbol || "$";
-  }
-
-  // Otherwise, convert country name to code (case-insensitive)
-  const exact = countryNameToCode[input];
-  const countryCode =
-    exact ??
-    Object.entries(countryNameToCode).find(([name]) => name.toLowerCase() === input.toLowerCase())?.[1];
-
-  if (countryCode) return COUNTRY_CURRENCY[countryCode]?.currencySymbol || "$";
-  return "$";
+// Consultation callers supply the doctor's country; reports supply their recorded currency.
+// This formats a label only, and never converts amounts or currencies.
+export function formatCurrency(amount: number | string | null | undefined, countryOrCurrency?: string | null): string {
+  const currency = getCurrencyCode(countryOrCurrency);
+  const symbol = Object.values(COUNTRY_CURRENCY).find(info => info.currency === currency)?.currencySymbol ?? `${currency} `;
+  const value = Number(amount ?? 0);
+  return `${symbol}${new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: 2, maximumFractionDigits: 2,
+  }).format(Number.isFinite(value) ? value : 0)}`;
 }
 

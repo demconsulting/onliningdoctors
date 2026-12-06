@@ -12,6 +12,7 @@ import {
 import { Loader2, Inbox, CheckCircle2, XCircle, Coins, ArrowRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { User } from "@supabase/supabase-js";
+import { formatCurrency } from "@/lib/currency";
 
 interface Props { user: User; }
 
@@ -30,6 +31,11 @@ const DoctorMedicalAidRequests = ({ user }: Props) => {
   const [copay, setCopay] = useState<string>("");
   const [notes, setNotes] = useState<string>("");
   const [saving, setSaving] = useState(false);
+  const [doctorCountry, setDoctorCountry] = useState<string | null>(null);
+  useEffect(() => {
+    supabase.from("profiles").select("country").eq("id", user.id).maybeSingle()
+      .then(({ data }) => setDoctorCountry(data?.country ?? null));
+  }, [user.id]);
 
   const load = async () => {
     setLoading(true);
@@ -108,8 +114,8 @@ const DoctorMedicalAidRequests = ({ user }: Props) => {
                   Main member: {r.main_member_name}{r.dependent_code ? ` · Dep code: ${r.dependent_code}` : ""}
                 </p>
                 {r.approved_rate != null && (
-                  <p className="text-xs mt-1">Approved rate: <strong>{Number(r.approved_rate).toFixed(2)}</strong>
-                    {r.copayment_amount != null && <> · Co-pay: <strong>{Number(r.copayment_amount).toFixed(2)}</strong></>}
+                  <p className="text-xs mt-1">Approved rate: <strong>{formatCurrency(r.approved_rate, doctorCountry)}</strong>
+                    {r.copayment_amount != null && <> · Co-pay: <strong>{formatCurrency(r.copayment_amount, doctorCountry)}</strong></>}
                   </p>
                 )}
               </div>

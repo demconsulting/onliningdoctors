@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/lib/currency";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,8 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useToast } from "@/hooks/use-toast";
 import { calcEarlyExit, useFoundingPricing } from "@/hooks/useFoundingPricing";
 
-const money = (v: number, currency = "ZAR") =>
-  new Intl.NumberFormat("en-ZA", { style: "currency", currency, maximumFractionDigits: 2 }).format(v || 0);
+const money = (v: number, currency = "ZAR") => formatCurrency(v, currency);
 
 interface Props {
   program: any;

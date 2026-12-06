@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/lib/currency";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ interface Props {
   doctorId: string;
   dependentId?: string | null;
   currencySymbol: string;
+  doctorCountry?: string | null;
   onActiveRequestChange: (req: ActiveMedicalAidRequest | null) => void;
 }
 
@@ -37,7 +39,7 @@ const STATUS_LABEL: Record<string, { label: string; tone: "default" | "secondary
   cancelled: { label: "Cancelled", tone: "outline" },
 };
 
-const MedicalAidPanel = ({ patientId, doctorId, dependentId = null, currencySymbol, onActiveRequestChange }: Props) => {
+const MedicalAidPanel = ({ patientId, doctorId, dependentId = null, currencySymbol, doctorCountry, onActiveRequestChange }: Props) => {
   const { toast } = useToast();
   const [schemes, setSchemes] = useState<any[]>([]);
   const [requests, setRequests] = useState<any[]>([]);
@@ -194,12 +196,12 @@ const MedicalAidPanel = ({ patientId, doctorId, dependentId = null, currencySymb
                     </div>
                     <p className="text-xs text-muted-foreground mt-1">Member #: {r.membership_number}</p>
                     {r.status === "approved" && r.approved_rate != null && (
-                      <p className="text-xs mt-1">Approved rate: <strong>{currencySymbol}{Number(r.approved_rate).toFixed(2)}</strong></p>
+                      <p className="text-xs mt-1">Approved rate: <strong>{formatCurrency(r.approved_rate, doctorCountry || currencySymbol)}</strong></p>
                     )}
                     {r.status === "copay_requested" && (
                       <p className="text-xs mt-1">
-                        Co-payment: <strong>{currencySymbol}{Number(r.copayment_amount || 0).toFixed(2)}</strong>
-                        {r.approved_rate != null && <> · Consultation: <strong>{currencySymbol}{Number(r.approved_rate).toFixed(2)}</strong></>}
+                        Co-payment: <strong>{formatCurrency(r.copayment_amount, doctorCountry || currencySymbol)}</strong>
+                        {r.approved_rate != null && <> · Consultation: <strong>{formatCurrency(r.approved_rate, doctorCountry || currencySymbol)}</strong></>}
                       </p>
                     )}
                     {r.doctor_notes && <p className="text-xs text-muted-foreground mt-1 italic">"{r.doctor_notes}"</p>}

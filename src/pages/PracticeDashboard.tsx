@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/lib/currency";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -37,7 +38,7 @@ interface PracticeDoctor {
   full_name?: string | null;
 }
 
-const zar = (v: number) => new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR" }).format(v || 0);
+const zar = (v: number) => formatCurrency(v, "ZAR");
 
 const PracticeDashboard = () => {
   const navigate = useNavigate();

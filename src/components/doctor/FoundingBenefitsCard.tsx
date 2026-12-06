@@ -2,6 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Crown, Shield, Sparkles, Lock, Handshake, Zap } from "lucide-react";
 import { format } from "date-fns";
+import { formatCurrency } from "@/lib/currency";
 
 interface Props {
   doctor: {
@@ -18,7 +19,7 @@ const FoundingBenefitsCard = ({ doctor, plan }: Props) => {
   const tiers = Array.isArray(plan?.platform_fee_tiers) && plan!.platform_fee_tiers.length > 0
     ? plan!.platform_fee_tiers
     : [{ fee: 60 }, { fee: 70 }, { fee: 80 }];
-  const feeDesc = `Fixed ${tiers.map((t: any) => `R${t.fee}`).join(" / ")} per consultation + ${plan?.processing_fee_percent ?? 3}% gateway fee (vs standard R65 / R75 / R90)`;
+  const feeDesc = `Fixed ${tiers.map((t: any) => formatCurrency(t.fee, "ZAR")).join(" / ")} per consultation + ${plan?.processing_fee_percent ?? 3}% gateway fee (vs standard ${[65,75,90].map(fee => formatCurrency(fee, "ZAR")).join(" / ")})`;
 
   return (
     <Card className="relative overflow-hidden border-2 border-primary/40 bg-gradient-to-br from-primary/10 via-background to-accent/10 shadow-xl">

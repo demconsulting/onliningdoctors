@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/lib/currency";
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,8 +16,7 @@ import DigitalServicesDialog from "./founding/DigitalServicesDialog";
 import ProgrammeSettings from "./founding/ProgrammeSettings";
 import { useFoundingPricing } from "@/hooks/useFoundingPricing";
 
-const money = (v: number, currency = "ZAR") =>
-  new Intl.NumberFormat("en-ZA", { style: "currency", currency, maximumFractionDigits: 0 }).format(v || 0);
+const money = (v: number, currency = "ZAR") => formatCurrency(v, currency);
 
 const Kpi = ({ label, value }: { label: string; value: string | number }) => (
   <div className="rounded-lg border bg-card p-3">

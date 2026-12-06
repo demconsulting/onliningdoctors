@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/lib/currency";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -5,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Loader2 } from "lucide-react";
 
-const money = (v: number) => new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR", maximumFractionDigits: 0 }).format(v || 0);
+const money = (v: number) => formatCurrency(v, "ZAR");
 
 const CONTACTED = ["contacted", "interested", "meeting_scheduled", "demo_completed", "proposal_sent", "invited", "registered", "pending_verification", "verified", "founding_doctor", "activated", "first_consultation_completed"];
 const MEETINGS = ["meeting_scheduled", "demo_completed", "proposal_sent", "invited", "registered", "pending_verification", "verified", "founding_doctor", "activated", "first_consultation_completed"];

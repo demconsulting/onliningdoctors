@@ -16,6 +16,7 @@ import PatientConsultationHistory from "@/components/call/PatientConsultationHis
 import ConsultationOutcomeForm from "@/components/doctor/ConsultationOutcomeForm";
 import { isConsultationHistoryActive } from "@/lib/consultationHistory";
 import { loadAppointmentDisplay } from "@/lib/appointmentDisplay";
+import { formatCurrency } from "@/lib/currency";
 
 const PrescriptionForm = lazy(() => import("@/components/doctor/PrescriptionForm"));
 const PrescriptionView = lazy(() => import("@/components/doctor/PrescriptionView"));
@@ -229,7 +230,7 @@ const DoctorAppointments = ({ user }: DoctorAppointmentsProps) => {
                           return (
                             <>
                               <span className="font-medium text-foreground">
-                                {pay.currency || ""} {Number(pay.amount).toFixed(2)}
+                                {formatCurrency(pay.amount, apt.doctor?.country)}
                               </span>
                               <Badge variant="outline" className={pay.status === "success" ? "bg-success/10 text-success border-success/20" : "bg-warning/10 text-warning border-warning/20"}>
                                 {pay.status === "success" ? "Paid" : pay.status}

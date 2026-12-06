@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Loader2, DollarSign, TrendingUp, Calendar, Percent } from "lucide-react";
 import { format, startOfWeek, startOfMonth, startOfYear, subMonths, startOfDay, eachDayOfInterval, eachWeekOfInterval, eachMonthOfInterval, isSameDay, isSameWeek, isSameMonth } from "date-fns";
 import type { User } from "@supabase/supabase-js";
-import { getCurrencySymbol, COUNTRY_CURRENCY } from "@/lib/currency";
+import { formatCurrency, getCurrencyCode } from "@/lib/currency";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 
@@ -188,12 +188,10 @@ const DoctorEarnings = ({ user, doctorCountry }: DoctorEarningsProps) => {
   const periodLabel = period === "week" ? "This Week" : period === "month" ? "This Month" : period === "year" ? "This Year" : "All Time";
 
   // Determine currency: use doctor's country mapping, then payment data, then fallback
-  const countryCode = doctorCountry?.length === 2 ? doctorCountry.toUpperCase() : undefined;
-  const countryCurrencyCode = countryCode ? COUNTRY_CURRENCY[countryCode]?.currency : undefined;
-  const currency = countryCurrencyCode || payments[0]?.currency || "ZAR";
+  const currency = getCurrencyCode(doctorCountry);
 
   const formatAmount = (amount: number) =>
-    new Intl.NumberFormat("en-ZA", { style: "currency", currency }).format(amount);
+    formatCurrency(amount, doctorCountry);
 
   return (
     <div className="space-y-6">
@@ -317,7 +315,7 @@ const DoctorEarnings = ({ user, doctorCountry }: DoctorEarningsProps) => {
                         </p>
                       </div>
                       <Badge variant="secondary" className="text-xs">
-                        {p.currency}
+                        {currency}
                       </Badge>
                     </div>
                   </div>

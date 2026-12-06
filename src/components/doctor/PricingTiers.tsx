@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Loader2, DollarSign, MapPin, Info, AlertTriangle, CreditCard, ShieldCheck, RefreshCw, Stethoscope } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { User } from "@supabase/supabase-js";
-import { getCurrencySymbol } from "@/lib/currency";
+import { getCurrencySymbol, formatCurrency } from "@/lib/currency";
 
 interface PricingTiersProps {
   user: User;
@@ -120,7 +120,7 @@ const PricingTiers = ({ user, doctorCountry }: PricingTiersProps) => {
     if (!t.is_active) return null;
     if (!t.price || t.price <= 0) return "Price must be greater than 0";
     if (selectedCategory && (t.price < selectedCategory.min_price || t.price > selectedCategory.max_price)) {
-      return `Must be between ${symbol}${selectedCategory.min_price} and ${symbol}${selectedCategory.max_price}`;
+      return `Must be between ${formatCurrency(selectedCategory.min_price, doctorCountry)} and ${formatCurrency(selectedCategory.max_price, doctorCountry)}`;
     }
     return null;
   };
@@ -216,7 +216,7 @@ const PricingTiers = ({ user, doctorCountry }: PricingTiersProps) => {
               <SelectContent>
                 {categories.map(cat => (
                   <SelectItem key={cat.id} value={cat.id}>
-                    {cat.name} ({symbol}{cat.min_price} – {symbol}{cat.max_price})
+                    {cat.name} ({formatCurrency(cat.min_price, doctorCountry)} – {formatCurrency(cat.max_price, doctorCountry)})
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -227,7 +227,7 @@ const PricingTiers = ({ user, doctorCountry }: PricingTiersProps) => {
               <Info className="h-4 w-4 text-primary mt-0.5 shrink-0" />
               <div className="text-xs text-muted-foreground">
                 <span className="font-medium text-foreground">{selectedCategory.name}</span> — prices must be between{" "}
-                <strong>{symbol}{selectedCategory.min_price}</strong> and <strong>{symbol}{selectedCategory.max_price}</strong>.
+                <strong>{formatCurrency(selectedCategory.min_price, doctorCountry)}</strong> and <strong>{formatCurrency(selectedCategory.max_price, doctorCountry)}</strong>.
               </div>
             </div>
           )}

@@ -16,3 +16,4 @@
 - Solo-owner registration uses the existing practice setup/settings and owner-scoped policies; keep the assigned-administrator dashboard separate so medical aid setup does not change payout authorization.
 - All patient-facing available times use list_available_doctor_slots; resolve weekly hours in the doctor's country timezone and remove appointments, live reservations and blocks server-side so RLS never changes the slot list.
 - Appointment display names and avatars use an appointment-scoped allowlisted RPC, including dependants; never widen full-profile access to fix missing names. Blocked-time notes remain staff-private; public consumers get only busy ranges.
+- Monetary displays use src/lib/currency formatCurrency with the doctor's country for consultations and explicit stored/report currency for non-consultation reports; formatting never converts values. Doctors Onlining Paystack initialization explicitly sends ZAR in test and live modes with no fallback.

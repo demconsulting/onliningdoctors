@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { format, isToday, addDays, startOfMonth } from "date-fns";
 import type { User } from "@supabase/supabase-js";
-import { getCurrencySymbol } from "@/lib/currency";
+import { formatCurrency } from "@/lib/currency";
 import { useToast } from "@/hooks/use-toast";
 import FoundingBenefitsCard from "@/components/doctor/FoundingBenefitsCard";
 import FoundingApplicationDialog from "@/components/doctor/FoundingApplicationDialog";
@@ -41,7 +41,6 @@ const DoctorOverview = ({ user, doctorCountry, onNavigateTab }: Props) => {
   const [applyOpen, setApplyOpen] = useState(false);
   const { slots, refresh: refreshSlots } = useFoundingSlots();
 
-  const symbol = getCurrencySymbol(doctorCountry || undefined);
 
   useEffect(() => {
     const load = async () => {
@@ -192,7 +191,7 @@ const DoctorOverview = ({ user, doctorCountry, onNavigateTab }: Props) => {
         <StatCard
           icon={<TrendingUp className="h-5 w-5" />}
           label="This Month's Earnings"
-          value={`${symbol} ${monthlyEarnings.toLocaleString()}`}
+          value={formatCurrency(monthlyEarnings, doctorCountry)}
           hint="Successful payments only"
         />
         <StatCard

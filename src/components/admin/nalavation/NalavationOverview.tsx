@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/lib/currency";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,7 +17,7 @@ interface Stats {
   paid: number;
 }
 
-const money = (v: number) => `R${v.toLocaleString("en-ZA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const money = (v: number) => formatCurrency(v, "ZAR");
 
 const NalavationOverview = () => {
   const [stats, setStats] = useState<Stats | null>(null);

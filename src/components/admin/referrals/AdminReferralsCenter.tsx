@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/lib/currency";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,8 +26,7 @@ type Overview = {
   eligible_pending_approval: number;
 };
 
-const fmt = (n: number, currency = "ZAR") =>
-  new Intl.NumberFormat(undefined, { style: "currency", currency }).format(n || 0);
+const fmt = (n: number, currency = "ZAR") => formatCurrency(n, currency);
 
 const AdminReferralsCenter = () => {
   const [tab, setTab] = useState("overview");

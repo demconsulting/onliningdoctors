@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/lib/currency";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,7 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Loader2, Plus } from "lucide-react";
 import { format } from "date-fns";
 
-const money = (v: number) => new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR", maximumFractionDigits: 2 }).format(v || 0);
+const money = (v: number) => formatCurrency(v, "ZAR");
 const STATUSES = ["pending", "approved", "paid"];
 
 interface Props { prospects: any[]; }

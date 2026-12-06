@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { getCurrencySymbol } from "@/lib/currency";
+import { formatCurrency, getCurrencyCode } from "@/lib/currency";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import ReviewList from "@/components/reviews/ReviewList";
@@ -65,7 +65,6 @@ const DoctorDetail = () => {
   const [tiers, setTiers] = useState<PricingTier[]>([]);
   const [category, setCategory] = useState<ConsultationCategory | null>(null);
   const [loading, setLoading] = useState(true);
-  const cs = doctor ? getCurrencySymbol(doctor.profile?.country) : "";
 
   useEffect(() => {
     if (!id) return;
@@ -154,7 +153,7 @@ const DoctorDetail = () => {
     ...(doctor.profile?.avatar_url ? { image: doctor.profile.avatar_url } : {}),
     ...(hpcsa ? { identifier: { "@type": "PropertyValue", propertyID: "HPCSA", name: "HPCSA Registration Number", value: hpcsa } } : {}),
     ...(doctor.profile?.city ? { address: { "@type": "PostalAddress", addressLocality: doctor.profile.city, addressCountry: doctor.profile.country || "ZA" } } : {}),
-    ...(doctor.consultation_fee != null ? { makesOffer: { "@type": "Offer", name: "Online video consultation", price: Number(doctor.consultation_fee).toFixed(2), priceCurrency: "ZAR", url: `https://doctorsonlining.com/dashboard?tab=book&doctor=${doctor.profile_id}` } } : {}),
+    ...(doctor.consultation_fee != null ? { makesOffer: { "@type": "Offer", name: "Online video consultation", price: Number(doctor.consultation_fee).toFixed(2), priceCurrency: getCurrencyCode(doctor.profile?.country), url: `https://doctorsonlining.com/dashboard?tab=book&doctor=${doctor.profile_id}` } } : {}),
     potentialAction: { "@type": "ReserveAction", target: `https://doctorsonlining.com/dashboard?tab=book&doctor=${doctor.profile_id}` },
   };
   const seoDescription = `${displayName}${doctor.specialty?.name ? ` is a ${doctor.specialty.name}` : ""} on Doctors Onlining, offering secure video consultations for non-emergency care${doctor.profile?.country ? ` in ${doctor.profile.country}` : ""}.`;
@@ -335,13 +334,13 @@ const DoctorDetail = () => {
                     <div className="rounded-lg border border-border p-3 space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="text-sm font-semibold text-foreground">{category.name}</span>
-                        <span className="text-lg font-bold text-primary">{cs}{Number(doctor.consultation_fee).toFixed(0)}</span>
+                        <span className="text-lg font-bold text-primary">{formatCurrency(doctor.consultation_fee, doctor.profile?.country)}</span>
                       </div>
                       {category.description && (
                         <p className="text-xs text-muted-foreground">{category.description}</p>
                       )}
                       <Badge variant="outline" className="text-xs">
-                        Range: {cs}{category.min_price} – {cs}{category.max_price}
+                        Range: {formatCurrency(category.min_price, doctor.profile?.country)} – {formatCurrency(category.max_price, doctor.profile?.country)}
                       </Badge>
                     </div>
                   </div>
@@ -351,7 +350,7 @@ const DoctorDetail = () => {
                       <div key={tier.id} className="rounded-lg border border-border p-3 space-y-1">
                         <div className="flex items-center justify-between">
                           <span className="text-sm font-semibold text-foreground">{tier.name}</span>
-                          <span className="text-sm font-bold text-primary">{cs}{tier.price}</span>
+                          <span className="text-sm font-bold text-primary">{formatCurrency(tier.price, doctor.profile?.country)}</span>
                         </div>
                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
                           <Clock className="h-3 w-3" /> {tier.duration_minutes} min
@@ -361,7 +360,7 @@ const DoctorDetail = () => {
                     ))}
                   </div>
                 ) : doctor.consultation_fee != null ? (
-                  <p className="text-sm text-muted-foreground">Standard consultation: <span className="font-semibold text-foreground">{cs}{Number(doctor.consultation_fee).toFixed(0)}</span></p>
+                  <p className="text-sm text-muted-foreground">Standard consultation: <span className="font-semibold text-foreground">{formatCurrency(doctor.consultation_fee, doctor.profile?.country)}</span></p>
                 ) : (
                   <p className="text-sm text-muted-foreground">No pricing info available.</p>
                 )}

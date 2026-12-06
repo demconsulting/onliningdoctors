@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/lib/currency";
 import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -136,7 +137,7 @@ const AdminPayouts = () => {
           <CardContent className="pt-6">
             <p className="text-sm text-muted-foreground">Pending Amount</p>
             <p className="text-2xl font-bold text-foreground">
-              {pendingTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              {formatCurrency(pendingTotal, "ZAR")}
             </p>
           </CardContent>
         </Card>
@@ -213,7 +214,7 @@ const AdminPayouts = () => {
                         {doctors[p.doctor_id] || "—"}
                       </TableCell>
                       <TableCell className="text-sm font-medium">
-                        {Number(p.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        {formatCurrency(p.amount, p.currency)}
                       </TableCell>
                       <TableCell className="text-sm">{p.currency}</TableCell>
                       <TableCell>
@@ -275,7 +276,7 @@ const AdminPayouts = () => {
                 </div>
                 <div>
                   <p className="text-muted-foreground">Amount</p>
-                  <p className="font-medium">{selectedPayout.currency} {Number(selectedPayout.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}</p>
+                  <p className="font-medium">{formatCurrency(selectedPayout.amount, selectedPayout.currency)}</p>
                 </div>
                 <div>
                   <p className="text-muted-foreground">Requested</p>

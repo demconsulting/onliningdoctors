@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/lib/currency";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -575,10 +576,10 @@ const AdminPaymentConfig = ({ context = "doctorsonlining" }: { context?: Payment
                   {FOUNDING_FEE_BANDS.map((b) => (
                     <tr key={b.label}>
                       <td className="py-2 pr-4">{b.label}</td>
-                      <td className="py-2 pr-4 font-mono">R{b.fee}</td>
+                      <td className="py-2 pr-4 font-mono">{formatCurrency(b.fee, "ZAR")}</td>
                       <td className="py-2 pr-4 font-mono">{FOUNDING_GATEWAY_FEE_PERCENT}%</td>
                       <td className="py-2 font-mono">
-                        R{b.fee} + {FOUNDING_GATEWAY_FEE_PERCENT}% of consultation fee
+                        {formatCurrency(b.fee, "ZAR")} + {FOUNDING_GATEWAY_FEE_PERCENT}% of consultation fee
                       </td>
                     </tr>
                   ))}

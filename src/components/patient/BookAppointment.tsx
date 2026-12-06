@@ -15,8 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import type { User } from "@supabase/supabase-js";
 import SuggestionChips from "@/components/shared/SuggestionChips";
 import ConsentCheckboxes from "@/components/patient/ConsentCheckboxes";
-import { useGeoLocation } from "@/hooks/useGeoLocation";
-import { getCurrencySymbol, COUNTRY_CURRENCY } from "@/lib/currency";
+import { getCurrencySymbol, formatCurrency, getCurrencyCode } from "@/lib/currency";
 import { format, isBefore, startOfDay } from "date-fns";
 import { fetchDoctorSlots, slotsOnDate, type DoctorSlot } from "@/lib/doctorSlots";
 import { cn } from "@/lib/utils";
@@ -57,8 +56,6 @@ function getTimezoneFromCountry(countryCode: string | null): { name: string; abb
 }
 
 const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentProps) => {
-  const { geo } = useGeoLocation();
-  const [patientCountry, setPatientCountry] = useState<string | null>(null);
   const [doctors, setDoctors] = useState<any[]>([]);
   const [specialties, setSpecialties] = useState<any[]>([]);
   const [dependents, setDependents] = useState<any[]>([]);
@@ -106,19 +103,6 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
         setHasUnpaidAppointments((data?.length ?? 0) > 0);
         setCheckingUnpaid(false);
       });
-  }, [user.id]);
-
-  useEffect(() => {
-    let cancelled = false;
-    supabase
-      .from("profiles")
-      .select("country")
-      .eq("id", user.id)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (!cancelled) setPatientCountry(data?.country ?? null);
-      });
-    return () => { cancelled = true; };
   }, [user.id]);
 
   useEffect(() => {
@@ -343,20 +327,7 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
       if (timing === "at_booking") {
         // Derive currency from the doctor's registered country
         const doctorCountry = selectedDoc?.profile?.country || "";
-        const countryNameToCode: Record<string, string> = {
-          "South Africa": "ZA", "Nigeria": "NG", "Kenya": "KE", "Ghana": "GH",
-          "Tanzania": "TZ", "Uganda": "UG", "Egypt": "EG", "Ethiopia": "ET",
-          "Rwanda": "RW", "United States": "US", "United Kingdom": "GB", "India": "IN",
-          "Botswana": "BW", "Zimbabwe": "ZW", "Mozambique": "MZ", "Namibia": "NA",
-          "Angola": "AO", "Democratic Republic of the Congo": "CD", "Cameroon": "CM",
-          "Ivory Coast": "CI", "Senegal": "SN", "Mali": "ML", "Madagascar": "MG",
-          "Malawi": "MW", "Zambia": "ZM", "Canada": "CA", "Australia": "AU",
-          "Germany": "DE", "France": "FR",
-        };
-        const dCode = doctorCountry.length === 2
-          ? doctorCountry.toUpperCase()
-          : countryNameToCode[doctorCountry] || null;
-        const currency = (dCode && COUNTRY_CURRENCY[dCode]?.currency) || "NGN";
+        const currency = getCurrencyCode(doctorCountry);
         // Use production URL for payment callback so Paystack never redirects
         // back to a Capacitor/localhost origin (causes ERR_CONNECTION_REFUSED
         // on Android WebView). Web users are redirected to production too —
@@ -592,19 +563,6 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
                         const initials = name.split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase();
                         const isSelected = selectedDoctor === doc.profile_id;
                         const docCountry = doc.profile?.country || "";
-                        const feeSymbol = getCurrencySymbol(docCountry || patientCountry || geo?.countryCode || geo?.countryName);
-                        const docCountryNameToCode: Record<string, string> = {
-                          "South Africa": "ZA", "Nigeria": "NG", "Kenya": "KE", "Ghana": "GH",
-                          "Tanzania": "TZ", "Uganda": "UG", "Egypt": "EG", "Ethiopia": "ET",
-                          "Rwanda": "RW", "United States": "US", "United Kingdom": "GB", "India": "IN",
-                          "Botswana": "BW", "Zimbabwe": "ZW", "Mozambique": "MZ", "Namibia": "NA",
-                          "Angola": "AO", "Democratic Republic of the Congo": "CD", "Cameroon": "CM",
-                          "Ivory Coast": "CI", "Senegal": "SN", "Mali": "ML", "Madagascar": "MG",
-                          "Malawi": "MW", "Zambia": "ZM", "Canada": "CA", "Australia": "AU",
-                          "Germany": "DE", "France": "FR",
-                        };
-                        const dCountryCode = docCountry.length === 2 ? docCountry.toUpperCase() : docCountryNameToCode[docCountry] || null;
-                        const feeCurrencyCode = (dCountryCode && COUNTRY_CURRENCY[dCountryCode]?.currency) || "";
                         return (
                           <div
                             key={doc.profile_id}
@@ -636,7 +594,7 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
                                     <span className="flex items-center gap-0.5"><Star className="h-3 w-3 fill-warning text-warning" /> {Number(doc.rating).toFixed(1)} ({doc.total_reviews ?? 0})</span>
                                   )}
                                     {doc.consultation_fee != null && (
-                                      <span className="flex items-center gap-0.5"><Coins className="h-3 w-3" /> {feeSymbol}{Number(doc.consultation_fee).toFixed(0)}{feeCurrencyCode ? ` ${feeCurrencyCode}` : ""}</span>
+                                      <span className="flex items-center gap-0.5"><Coins className="h-3 w-3" /> {formatCurrency(doc.consultation_fee, docCountry)}</span>
                                     )}
                                     {(doc as any).consultation_category?.name && (
                                       <Badge variant="outline" className="text-[10px] px-1.5 py-0">{(doc as any).consultation_category.name}</Badge>
@@ -672,7 +630,7 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
               {(() => {
                 const selectedDoc = doctors.find(d => d.profile_id === selectedDoctor);
                 const docCountry = selectedDoc?.profile?.country || "";
-                const feeSymbol = getCurrencySymbol(docCountry || patientCountry || geo?.countryCode || geo?.countryName);
+                const feeSymbol = getCurrencySymbol(docCountry || "South Africa");
                 const cardFee = selectedDoc?.consultation_fee
                   ?? (doctorTiers.find((t: any) => t.tier_type === "private") || doctorTiers[0])?.price
                   ?? 0;
@@ -707,7 +665,7 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
                     {paymentMethodType === "card" && Number(cardFee) > 0 && (
                       <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm flex items-center justify-between">
                         <span className="text-muted-foreground">Consultation Fee</span>
-                        <span className="font-semibold text-foreground">{feeSymbol}{Number(cardFee).toFixed(2)}</span>
+                        <span className="font-semibold text-foreground">{formatCurrency(cardFee, docCountry)}</span>
                       </div>
                     )}
 
@@ -717,6 +675,7 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
                         doctorId={selectedDoctor}
                         dependentId={forWhom === "self" ? null : forWhom}
                         currencySymbol={feeSymbol}
+                        doctorCountry={docCountry}
                         onActiveRequestChange={setActiveMedicalAid}
                       />
                     )}
@@ -725,12 +684,12 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
                       <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm space-y-1">
                         <div className="flex items-center justify-between">
                           <span className="text-muted-foreground">Consultation Fee</span>
-                          <span className="font-semibold text-foreground">{feeSymbol}{Number(maidFee || 0).toFixed(2)}</span>
+                          <span className="font-semibold text-foreground">{formatCurrency(maidFee, docCountry)}</span>
                         </div>
                         {maidCopay != null && Number(maidCopay) > 0 && (
                           <div className="flex items-center justify-between text-xs">
                             <span className="text-muted-foreground">Co-payment due</span>
-                            <span className="font-medium">{feeSymbol}{Number(maidCopay).toFixed(2)}</span>
+                            <span className="font-medium">{formatCurrency(maidCopay, docCountry)}</span>
                           </div>
                         )}
                       </div>

@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/lib/currency";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -150,7 +151,7 @@ const AdminConsultationCategories = () => {
 
             {cat.min_price > 0 && cat.max_price > 0 && (
               <p className="text-xs text-muted-foreground">
-                Doctors in this category can charge between <span className="font-semibold text-foreground">R{cat.min_price}</span> and <span className="font-semibold text-foreground">R{cat.max_price}</span>
+                Doctors in this category can charge between <span className="font-semibold text-foreground">{formatCurrency(cat.min_price, "ZAR")}</span> and <span className="font-semibold text-foreground">{formatCurrency(cat.max_price, "ZAR")}</span>
               </p>
             )}
           </div>

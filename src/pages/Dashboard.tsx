@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/lib/currency";
 import { lazy, Suspense, useEffect, useState, useCallback } from "react";
 import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -57,7 +58,7 @@ const Dashboard = () => {
       if (error || data?.error) {
         toast({ variant: "destructive", title: "Payment verification failed", description: data?.error || error?.message });
       } else if (data?.status === "success") {
-        toast({ title: "Payment successful!", description: `${data.currency} ${data.amount} paid via ${data.channel}` });
+        toast({ title: "Payment successful!", description: `${formatCurrency(data.amount, data.currency)} paid via ${data.channel}` });
         setActiveTab("appointments");
         setAppointmentsRefreshKey((k) => k + 1);
 

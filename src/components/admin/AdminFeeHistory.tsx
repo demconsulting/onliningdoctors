@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/lib/currency";
 import { csvCell } from "@/lib/csvCell";
 import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,8 +12,7 @@ import { Loader2, History, Search, Download, AlertTriangle } from "lucide-react"
 import { format } from "date-fns";
 import { getPlatformFeeTiers, computePlatformFee, type FeeSettings, type PlatformFeeTier } from "@/lib/feeCalculator";
 
-const money = (n: number, currency = "ZAR") =>
-  new Intl.NumberFormat("en-ZA", { style: "currency", currency }).format(n || 0);
+const money = (n: number, currency = "ZAR") => formatCurrency(n, currency);
 
 const bandLabel = (tiers: PlatformFeeTier[], index: number) => {
   const t = tiers[index];

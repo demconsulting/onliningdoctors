@@ -3,7 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Star, Clock, Video, User, ShieldCheck, MessageSquare, CreditCard, HeartPulse, MapPin } from "lucide-react";
-import { getCurrencySymbol } from "@/lib/currency";
+import { formatCurrency } from "@/lib/currency";
 
 interface Doctor {
   id: string;
@@ -46,7 +46,6 @@ interface DoctorCardNewProps {
 
 const DoctorCardNew = ({ doctor, onBookNextAvailable }: DoctorCardNewProps) => {
   const name = doctor.profile?.full_name || "Doctor";
-  const currencySymbol = getCurrencySymbol(doctor.profile?.country);
   const displayName = `${doctor.title ? `${doctor.title} ` : "Dr. "}${name}`;
   const isAvailable = !!doctor.is_available;
   const nextAvailableLabel = formatNextAvailable(doctor.next_available_at);
@@ -146,7 +145,7 @@ const DoctorCardNew = ({ doctor, onBookNextAvailable }: DoctorCardNewProps) => {
         {doctor.consultation_fee != null && (
           <div className="rounded-lg bg-accent/50 px-3 py-2 text-center">
             <span className="text-xs text-muted-foreground">Consultation fee </span>
-            <span className="text-lg font-bold text-foreground">{currencySymbol}{Number(doctor.consultation_fee).toFixed(0)}</span>
+            <span className="text-lg font-bold text-foreground">{formatCurrency(doctor.consultation_fee, doctor.profile?.country)}</span>
           </div>
         )}
 

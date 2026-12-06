@@ -20,7 +20,7 @@ import {
 import { format, subDays, startOfDay, eachDayOfInterval, isSameDay } from "date-fns";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import type { User } from "@supabase/supabase-js";
-import { getCurrencySymbol, COUNTRY_CURRENCY } from "@/lib/currency";
+import { formatCurrency, getCurrencyCode } from "@/lib/currency";
 import { useToast } from "@/hooks/use-toast";
 import { resolveFeeSettings, calculateFees, type FeeSettings, computePlatformFee } from "@/lib/feeCalculator";
 import { isDirectSettlement } from "../../../supabase/functions/paystack-payment/split";
@@ -76,11 +76,9 @@ const DoctorWallet = ({ user, doctorCountry }: Props) => {
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [requesting, setRequesting] = useState(false);
 
-  const code = doctorCountry?.length === 2 ? doctorCountry.toUpperCase() : undefined;
-  const currency = (code && COUNTRY_CURRENCY[code]?.currency) || payments[0]?.currency || "ZAR";
-  const symbol = getCurrencySymbol(doctorCountry);
+  const currency = getCurrencyCode(doctorCountry);
 
-  const fmt = (n: number) => `${symbol}${(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const fmt = (n: number) => formatCurrency(n, doctorCountry);
 
   useEffect(() => {
     (async () => {
@@ -189,7 +187,7 @@ const DoctorWallet = ({ user, doctorCountry }: Props) => {
 
   const requestWithdrawal = async () => {
     if (summary.available < 200) {
-      toast({ variant: "destructive", title: "Minimum payout is R200" });
+      toast({ variant: "destructive", title: `Minimum payout is ${fmt(200)}` });
       return;
     }
     if (!hasBilling) {
@@ -265,7 +263,7 @@ const DoctorWallet = ({ user, doctorCountry }: Props) => {
                       No bank details on file — add them in Payments first.
                     </div>
                   )}
-                  <p className="text-xs text-muted-foreground">Minimum payout {symbol}200.00. Processed within 1–3 business days.</p>
+                  <p className="text-xs text-muted-foreground">Minimum payout {fmt(200)}. Processed within 1–3 business days.</p>
                 </div>
                 <DialogFooter>
                   <Button variant="outline" onClick={() => setWithdrawOpen(false)}>Cancel</Button>
@@ -292,11 +290,11 @@ const DoctorWallet = ({ user, doctorCountry }: Props) => {
       {feeSettings && (() => {
         const ex = calculateFees(297, feeSettings);
         const pfLabel = feeSettings.platform_fee_mode === "tiered"
-          ? `− ${symbol}${computePlatformFee(297, feeSettings).toFixed(2)}`
+          ? `− ${fmt(computePlatformFee(297, feeSettings))}`
           : `− ${feeSettings.platform_fee_percent}%`;
         const procLabel = feeSettings.processing_fee_percent
-          ? `− ${feeSettings.processing_fee_percent}% + ${symbol}${feeSettings.processing_fee_fixed.toFixed(2)}`
-          : `− ${symbol}${feeSettings.processing_fee_fixed.toFixed(2)}`;
+          ? `− ${feeSettings.processing_fee_percent}% + ${fmt(feeSettings.processing_fee_fixed)}`
+          : `− ${fmt(feeSettings.processing_fee_fixed)}`;
         return (
           <Card>
             <CardHeader className="pb-3">
@@ -310,7 +308,7 @@ const DoctorWallet = ({ user, doctorCountry }: Props) => {
                 <FeeRow label="You Receive" value={fmt(ex.doctorNet) + " of " + fmt(297)} tone="good" />
               </div>
               <p className="mt-3 text-xs text-muted-foreground flex items-start gap-1.5">
-                <Info className="h-3 w-3 mt-0.5 shrink-0" /> Example: a {symbol}297 consultation → platform {fmt(ex.platformFee)}, processing {fmt(ex.processingFee)}{ex.vat ? `, VAT ${fmt(ex.vat)}` : ""}, you receive {fmt(ex.doctorNet)}.
+                <Info className="h-3 w-3 mt-0.5 shrink-0" /> Example: a {fmt(297)} consultation → platform {fmt(ex.platformFee)}, processing {fmt(ex.processingFee)}{ex.vat ? `, VAT ${fmt(ex.vat)}` : ""}, you receive {fmt(ex.doctorNet)}.
               </p>
             </CardContent>
           </Card>

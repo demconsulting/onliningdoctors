@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/lib/currency";
 import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -124,7 +125,7 @@ const AdminPayments = () => {
           <CardContent className="pt-6">
             <p className="text-sm text-muted-foreground">Successful Revenue</p>
             <p className="text-2xl font-bold text-foreground">
-              {totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              {formatCurrency(totalAmount, "ZAR")}
             </p>
           </CardContent>
         </Card>
@@ -228,7 +229,7 @@ const AdminPayments = () => {
                       <TableCell className="text-sm">{patients[p.patient_id] || "—"}</TableCell>
                       <TableCell className="text-sm">{doctors[p.doctor_id] || "—"}</TableCell>
                       <TableCell className="text-sm font-medium whitespace-nowrap">
-                        {p.currency} {Number(p.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        {formatCurrency(p.amount, p.currency)}
                       </TableCell>
                       <TableCell className="text-sm capitalize">{p.payment_method || "—"}</TableCell>
                       <TableCell>

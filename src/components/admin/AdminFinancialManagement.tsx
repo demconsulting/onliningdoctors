@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/lib/currency";
 import { csvCell } from "@/lib/csvCell";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -47,8 +48,7 @@ const PLATFORM_CURRENCY = "ZAR";
 const REVENUE_STATUSES = new Set(["success", "completed", "paid"]);
 const PENDING_STATUSES = new Set(["pending", "processing", "awaiting_payment"]);
 
-const fmt = (n: number, cur: string = PLATFORM_CURRENCY) =>
-  `${cur} ${Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const fmt = (n: number, cur: string = PLATFORM_CURRENCY) => formatCurrency(n, cur);
 
 const DEFAULT_PROCESSING_FEE_PCT = 3.5;
 
@@ -744,12 +744,12 @@ const RevenueTab = ({ payments, doctorNames, conversions, convMap, onChange }: a
                         <TableCell className="text-xs font-mono">{p.appointment_id ? String(p.appointment_id).slice(0, 8) : "—"}</TableCell>
                         <TableCell className="text-xs">{doctorNames[p.doctor_id] || "—"}</TableCell>
                         <TableCell className="text-xs font-mono">{p.patient_id ? String(p.patient_id).slice(0, 8) : "—"}</TableCell>
-                        <TableCell className="text-xs">{amt.toFixed(2)}</TableCell>
+                        <TableCell className="text-xs">{formatCurrency(amt, p.currency)}</TableCell>
                         <TableCell className="text-xs">{p.currency || "—"}</TableCell>
                         <TableCell className="text-xs capitalize">{p.status}</TableCell>
-                        <TableCell className="text-xs">{fee.toFixed(2)} ({feePct})</TableCell>
-                        <TableCell className="text-xs">{proc.toFixed(2)}</TableCell>
-                        <TableCell className="text-xs">{net.toFixed(2)}</TableCell>
+                        <TableCell className="text-xs">{formatCurrency(fee, p.currency)} ({feePct})</TableCell>
+                        <TableCell className="text-xs">{formatCurrency(proc, p.currency)}</TableCell>
+                        <TableCell className="text-xs">{formatCurrency(net, p.currency)}</TableCell>
                         <TableCell>
                           <Badge variant={p._class.included ? "default" : "secondary"} className="text-xs">
                             {p._class.included ? "yes" : "no"}
