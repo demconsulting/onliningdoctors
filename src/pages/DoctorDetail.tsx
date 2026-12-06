@@ -293,7 +293,7 @@ const DoctorDetail = () => {
             </Card>
 
             {/* Reviews */}
-            {id && <ReviewList doctorId={id} />}
+            {doctor.profile_id && <ReviewList doctorId={doctor.profile_id} />}
           </div>
 
           {/* Right sidebar */}
