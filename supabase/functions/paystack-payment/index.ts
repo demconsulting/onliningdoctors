@@ -264,9 +264,29 @@ serve(async (req) => {
       const effectiveConsultationType = consultation_type || apptRow.pricing_tier_type || "private";
 
       let serverAmount: number | null = null;
+      const resolvePrivateAmount = async (tierType: string) => {
+        const { data: tier } = await serverFeeClient
+          .from("doctor_pricing_tiers")
+          .select("price")
+          .eq("doctor_id", doctor_id)
+          .eq("tier_type", tierType)
+          .eq("is_active", true)
+          .maybeSingle();
+        if (tier && Number(tier.price) > 0) return Number(tier.price);
+        if (tierType !== "private") return null;
+        const { data: doctorRow } = await serverFeeClient
+          .from("doctors")
+          .select("consultation_fee")
+          .eq("profile_id", doctor_id)
+          .single();
+        return doctorRow?.consultation_fee != null && Number(doctorRow.consultation_fee) > 0
+          ? Number(doctorRow.consultation_fee)
+          : null;
+      };
 
       if (effectivePaymentMethod === "medical_aid") {
-        // Medical aid: only charge the approved co-payment (if any).
+        // Medical aid collects only an approved co-payment; a private conversion
+        // charges the doctor's server-side private fee. Both still require a split.
         const reqId = medical_aid_request_id || apptRow.medical_aid_request_id;
         if (!reqId) {
           return new Response(
@@ -285,44 +305,26 @@ serve(async (req) => {
             { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
           );
         }
-        if (!["approved", "copay_requested"].includes(maReq.status)) {
+        if (maReq.status === "private_requested") {
+          serverAmount = await resolvePrivateAmount("private");
+        } else if (["approved", "copay_requested"].includes(maReq.status)) {
+          serverAmount = Number(maReq.copayment_amount ?? 0);
+        } else {
           return new Response(
             JSON.stringify({ error: "Medical aid request is not approved for payment" }),
             { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
           );
         }
-        serverAmount = Number(maReq.copayment_amount ?? 0);
       } else {
-        // Card / private payment: look up the doctor's active pricing tier
-        // matching the consultation_type, then fall back to consultation_fee
-        // only when the requested type is "private".
-        const { data: tier } = await serverFeeClient
-          .from("doctor_pricing_tiers")
-          .select("price, is_active, tier_type")
-          .eq("doctor_id", doctor_id)
-          .eq("tier_type", effectiveConsultationType)
-          .eq("is_active", true)
-          .maybeSingle();
+        serverAmount = await resolvePrivateAmount(effectiveConsultationType);
+      }
 
-        if (tier && Number(tier.price) > 0) {
-          serverAmount = Number(tier.price);
-        } else if (effectiveConsultationType === "private") {
-          const { data: doctorRow } = await serverFeeClient
-            .from("doctors")
-            .select("consultation_fee")
-            .eq("profile_id", doctor_id)
-            .single();
-          if (doctorRow?.consultation_fee != null && Number(doctorRow.consultation_fee) > 0) {
-            serverAmount = Number(doctorRow.consultation_fee);
-          }
-        }
-
-        if (serverAmount === null || !Number.isFinite(serverAmount) || serverAmount <= 0) {
-          return new Response(
-            JSON.stringify({ error: "This doctor has not enabled pricing for this consultation type yet." }),
-            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
+      if (serverAmount === null || !Number.isFinite(serverAmount) || serverAmount <= 0) {
+        const isApprovedMedicalAid = effectivePaymentMethod === "medical_aid" && serverAmount === 0;
+        return new Response(
+          JSON.stringify({ error: isApprovedMedicalAid ? "No payment required for this booking" : "This doctor has not enabled pricing for this consultation type yet." }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
       }
 
       if (serverAmount === null || serverAmount <= 0) {
@@ -364,9 +366,26 @@ serve(async (req) => {
         | null;
 
       if (payoutError || !payout?.is_ready || !payout.subaccount_code) {
-        return new Response(JSON.stringify({ error: "This doctor or practice has no approved Paystack payout account. Please contact the practice before paying." }), {
+        const directMessage = effectivePaymentMethod === "medical_aid"
+          ? "Pay the co-payment or private consultation fee directly to the practice. No online card payment is available for this doctor."
+          : "Card payment is unavailable because this doctor or practice has no active Paystack payout account. Choose medical aid if available, or contact the practice.";
+        return new Response(JSON.stringify({ error: directMessage, code: "payout_account_required" }), {
           status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
+      }
+      const { data: bookingOptions, error: bookingOptionsError } = await supabaseAdmin
+        .rpc("get_doctor_booking_options", { _doctor_id: doctor_id })
+        .maybeSingle();
+      const paymentPathAllowed = effectivePaymentMethod === "medical_aid"
+        ? bookingOptions?.payout_ready === true
+        : bookingOptions?.card === true;
+      if (bookingOptionsError || !paymentPathAllowed) {
+        return new Response(JSON.stringify({
+          error: effectivePaymentMethod === "medical_aid"
+            ? "Pay the co-payment or private consultation fee directly to the practice."
+            : "This doctor is not currently available for card bookings.",
+          code: "card_booking_unavailable",
+        }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
       // Resolve and freeze the same effective plan used for earnings, before charging.
       const { data: feeDoctor, error: feeDoctorError } = await supabaseAdmin.from("doctors")

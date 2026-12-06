@@ -10,6 +10,7 @@ import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { functionErrorMessage } from "@/lib/functionError";
 
 type ChangeStatus = "pending" | "approved" | "rejected" | "needs_info";
 
@@ -36,6 +37,7 @@ const FIELD_LABELS: Record<string, string> = {
   license_document_path: "HPCSA Document",
   id_document_path: "ID Document",
   practice_name: "Practice Name",
+  payout_bank_details: "Validated bank details",
 };
 
 const fmt = (v: any) => {
@@ -92,13 +94,29 @@ const AdminDoctorProfileReviews = () => {
   const approve = async (c: Change) => {
     setBusyId(c.id);
     const { error } = await supabase.rpc("approve_profile_change" as any, { _change_id: c.id });
-    setBusyId(null);
     if (error) {
+      setBusyId(null);
       toast({ variant: "destructive", title: "Approve failed", description: error.message });
+      return;
+    }
+    if (c.field_name === "payout_bank_details") {
+      const { data, error: payoutError } = await supabase.functions.invoke("create-paystack-subaccount", {
+        body: { doctor_id: c.doctor_id, sync_bank_details: true },
+      });
+      if (payoutError || data?.error) {
+        toast({
+          variant: "destructive",
+          title: "Bank change approved, but Paystack was not updated",
+          description: await functionErrorMessage(payoutError, data),
+        });
+      } else {
+        toast({ title: "Bank change approved and Paystack payout account updated", description: `Account holder: ${data?.account_name}` });
+      }
     } else {
       toast({ title: "Change approved" });
-      load();
     }
+    setBusyId(null);
+    load();
   };
 
   const submitReject = async () => {

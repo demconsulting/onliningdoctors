@@ -7,6 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2, Stethoscope, Wallet, Search } from "lucide-react";
 import { toast } from "sonner";
+import { bookingOptionsFromRpc, type BookingOptions } from "@/lib/bookingOptions";
+import DoctorBookingStatusBadge from "@/components/admin/DoctorBookingStatusBadge";
+import { functionErrorMessage } from "@/lib/functionError";
 
 interface IndependentDoctor {
   profile_id: string;
@@ -18,7 +21,9 @@ interface IndependentDoctor {
   paystack_subaccount_code: string | null;
   is_payout_verified: boolean | null;
   is_verified: boolean | null;
+  payout_bank_validated_at?: string | null;
   full_name?: string | null;
+  bookingOptions?: BookingOptions;
 }
 
 const mask = (value: string | null) =>
@@ -35,7 +40,7 @@ const AdminIndependentDoctors = () => {
     setLoading(true);
     const { data, error } = await supabase
       .from("doctors")
-      .select("profile_id, license_number, bhf_number, bank_name, account_name, account_number, paystack_subaccount_code, is_payout_verified, is_verified")
+      .select("profile_id, license_number, bhf_number, bank_name, account_name, account_number, paystack_subaccount_code, is_payout_verified, is_verified, payout_bank_validated_at")
       .eq("practice_type", "independent")
       .order("created_at", { ascending: false });
 
@@ -48,12 +53,19 @@ const AdminIndependentDoctors = () => {
     const rows = (data || []) as IndependentDoctor[];
     const ids = rows.map((d) => d.profile_id);
     if (ids.length) {
-      const { data: profiles } = await supabase
-        .from("profiles")
-        .select("id, full_name")
-        .in("id", ids);
+      const [{ data: profiles }, optionRows] = await Promise.all([
+        supabase.from("profiles").select("id, full_name").in("id", ids),
+        Promise.all(rows.map(async (doctor) => {
+          const { data: optionData } = await supabase.rpc("get_doctor_booking_options" as any, { _doctor_id: doctor.profile_id }).maybeSingle();
+          return { doctorId: doctor.profile_id, options: bookingOptionsFromRpc(optionData as any) };
+        })),
+      ]);
       const nameById = new Map((profiles || []).map((p) => [p.id, p.full_name]));
-      rows.forEach((d) => { d.full_name = nameById.get(d.profile_id) ?? null; });
+      const optionsById = new Map(optionRows.map((row) => [row.doctorId, row.options]));
+      rows.forEach((d) => {
+        d.full_name = nameById.get(d.profile_id) ?? null;
+        d.bookingOptions = optionsById.get(d.profile_id);
+      });
     }
     setDoctors(rows);
     setLoading(false);
@@ -83,15 +95,16 @@ const AdminIndependentDoctors = () => {
 
   const createSubaccount = async (doctorId: string, standalone = true) => {
     setBusyId(doctorId);
+    const doctor = doctors.find((row) => row.profile_id === doctorId);
     const { data, error } = await supabase.functions.invoke("create-paystack-subaccount", {
-      body: { doctor_id: doctorId, bank_code: bankCodes[doctorId] || undefined },
+      body: { doctor_id: doctorId, bank_code: bankCodes[doctorId] || undefined, sync_bank_details: true },
     });
     setBusyId(null);
     const payload = data as { error?: string; subaccount_code?: string } | null;
     if (error || payload?.error) {
-      toast.error(payload?.error || error?.message || "Could not create the payout account");
+      toast.error(await functionErrorMessage(error, payload));
     } else {
-      toast.success(standalone ? "Payout account created" : "Doctor approved and payout account created");
+      toast.success(`${standalone ? (payload?.subaccount_code && doctor?.paystack_subaccount_code ? "Payout account updated" : "Payout account created") : "Doctor approved and payout account created"}. Paystack account holder: ${(payload as any)?.account_name || "confirmed"}`);
     }
     load();
   };
@@ -145,11 +158,12 @@ const AdminIndependentDoctors = () => {
                     {d.is_verified ? "Approved" : "Pending approval"}
                   </Badge>
                   <Badge variant={bankReady ? "secondary" : "destructive"}>
-                    {bankReady ? "Bank details on file" : "Bank details missing"}
+                    {bankReady ? (d.payout_bank_validated_at ? "Bank account validated" : "Bank details need validation") : "Bank details missing"}
                   </Badge>
-                  <Badge variant={d.paystack_subaccount_code ? "default" : "outline"}>
-                    {d.paystack_subaccount_code ? "Subaccount active" : "No subaccount"}
+                  <Badge variant={d.paystack_subaccount_code && d.is_payout_verified ? "default" : "outline"}>
+                    {d.paystack_subaccount_code && d.is_payout_verified ? "Subaccount active" : d.paystack_subaccount_code ? "Subaccount needs attention" : "No subaccount"}
                   </Badge>
+                  <DoctorBookingStatusBadge options={d.bookingOptions} />
                 </div>
               </div>
             </CardHeader>
@@ -185,7 +199,7 @@ const AdminIndependentDoctors = () => {
                     </Button>
                   </>
                 )}
-                {d.is_verified && !d.paystack_subaccount_code && (
+                {d.is_verified && !d.is_payout_verified && (
                   <>
                     <div className="space-y-1">
                       <Label htmlFor={`bank-code-${d.profile_id}`} className="text-xs">Bank code (optional)</Label>
@@ -199,7 +213,7 @@ const AdminIndependentDoctors = () => {
                     </div>
                     <Button size="sm" variant="outline" disabled={busyId === d.profile_id} onClick={() => createSubaccount(d.profile_id)}>
                       {busyId === d.profile_id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Wallet className="mr-2 h-4 w-4" />}
-                      Create payout account
+                      {d.paystack_subaccount_code ? "Retry / update payout account" : "Create payout account"}
                     </Button>
                   </>
                 )}

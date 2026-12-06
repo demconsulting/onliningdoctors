@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2, Check, X, Building2, MapPin, Phone, Mail, ShieldCheck, ShieldX, Eye, Landmark } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { functionErrorMessage } from "@/lib/functionError";
 
 type PracticeStatus = "pending_admin_approval" | "approved" | "rejected";
 
@@ -100,18 +101,19 @@ const AdminPractices = () => {
       body: {
         practice_id: practice.id,
         ...bankDetails,
+        sync_bank_details: true,
         ...(bankCodeOverride ? { bank_code: bankCodeOverride } : {}),
       },
     });
     setCreatingSubaccount(false);
     if (error || data?.error) {
-      const message = data?.error || error?.message || "Subaccount creation failed";
+      const message = await functionErrorMessage(error, data);
       toast({ variant: "destructive", title: "Payout account not created", description: message });
       return false;
     }
-    toast({
-      title: data?.already_exists ? "Payout account already linked" : "Payout account created",
-      description: `Paystack subaccount ${data?.subaccount_code} linked to ${practice.practice_name}.`,
+      toast({
+      title: data?.already_exists ? "Payout account already linked" : data?.updated ? "Payout account updated" : "Payout account created",
+      description: `Paystack confirmed account holder ${data?.account_name || bankDetails.account_name}. Subaccount ${data?.subaccount_code} is linked to ${practice.practice_name}.`,
     });
     fetchPractices();
     return true;
@@ -393,9 +395,9 @@ const AdminPractices = () => {
                 )}
               </div>
             )}
-            {selected?.status === "approved" && !selected?.paystack_subaccount_code && (
+            {selected?.status === "approved" && !selected?.is_payout_verified && (
               <div className="rounded-md border p-3 space-y-2">
-                <p className="font-medium">Payout account not created yet</p>
+                <p className="font-medium">{selected?.paystack_subaccount_code ? "Payout account needs attention" : "Payout account not created yet"}</p>
                 <p className="text-muted-foreground text-xs">
                   The bank code is matched automatically from the bank name. If matching fails, paste the Paystack bank code below and retry.
                 </p>
@@ -413,7 +415,7 @@ const AdminPractices = () => {
                     onClick={() => selected && createSubaccount(selected, bankCode || undefined)}
                   >
                     {creatingSubaccount ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : <Landmark className="h-3.5 w-3.5 mr-1" />}
-                    Create payout account
+                    {selected?.paystack_subaccount_code ? "Retry / update payout account" : "Create payout account"}
                   </Button>
                 </div>
               </div>

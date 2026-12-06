@@ -13,6 +13,15 @@ import { useToast } from "@/hooks/use-toast";
 import { feePlanLabel, resolveFeeSettings } from "@/lib/feeCalculator";
 import { usePractice } from "@/hooks/usePractice";
 import type { User as SupaUser } from "@supabase/supabase-js";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { functionErrorMessage } from "@/lib/functionError";
+
+type BankResolution = {
+  account_name: string;
+  account_number: string;
+  bank_name: string;
+  bank_code: string;
+};
 
 interface DoctorBillingProps {
   user: SupaUser;
@@ -33,6 +42,9 @@ const DoctorBilling = ({ user }: DoctorBillingProps) => {
   // panel and subaccount creation use) — doctor_billing only stores the extras.
   const [isGroupMember, setIsGroupMember] = useState(false);
   const [practiceBank, setPracticeBank] = useState<{ bank_name: string | null; account_name: string | null; account_number: string | null } | null>(null);
+  const [doctorBank, setDoctorBank] = useState<any>(null);
+  const [pendingResolution, setPendingResolution] = useState<BankResolution | null>(null);
+  const [bankChangePending, setBankChangePending] = useState(false);
 
   const [billing, setBilling] = useState({
     billing_type: "individual",
@@ -61,10 +73,11 @@ const DoctorBilling = ({ user }: DoctorBillingProps) => {
       // Authoritative payout bank details on the doctors row
       const { data: docBank } = await supabase
         .from("doctors")
-        .select("practice_type, practice_id, bank_name, account_name, account_number")
+        .select("practice_type, practice_id, bank_name, account_name, account_number, paystack_subaccount_code, is_payout_verified, payout_bank_code, payout_bank_validated_at")
         .eq("profile_id", user.id)
         .maybeSingle();
       const db = docBank as any;
+      setDoctorBank(db || null);
       const groupMember = db?.practice_type === "group_member" && !!db?.practice_id;
       setIsGroupMember(groupMember);
       if (groupMember) {
@@ -108,11 +121,37 @@ const DoctorBilling = ({ user }: DoctorBillingProps) => {
   }, [user.id]);
 
   const handleSave = async () => {
+    if (!billing.bank_name.trim() || !billing.account_number.trim()) {
+      toast({ variant: "destructive", title: "Bank name and account number are required" });
+      return;
+    }
     setSaving(true);
+    const { data, error } = await supabase.functions.invoke("resolve-bank-account", {
+      body: {
+        doctor_id: user.id,
+        bank_name: billing.bank_name,
+        account_number: billing.account_number,
+        bank_code: doctorBank?.payout_bank_code || undefined,
+      },
+    });
+    setSaving(false);
+    if (error || data?.error) {
+      toast({ variant: "destructive", title: "Bank account could not be validated", description: await functionErrorMessage(error, data) });
+      return;
+    }
+    setPendingResolution(data as BankResolution);
+  };
+
+  const persistBilling = async () => {
+    if (!pendingResolution) return;
+    setSaving(true);
+    const resolved = pendingResolution;
     const payload = {
       doctor_id: user.id,
       ...billing,
-      // Clear company fields if individual
+      bank_name: resolved.bank_name,
+      account_holder_name: resolved.account_name,
+      account_number: resolved.account_number,
       ...(billing.billing_type === "individual" && {
         company_name: null,
         company_registration_number: null,
@@ -133,25 +172,69 @@ const DoctorBilling = ({ user }: DoctorBillingProps) => {
       error = res.error;
     }
 
+    let submittedForApproval = false;
     if (!error && !isGroupMember) {
-      // Keep the authoritative payout details on the doctors row in sync,
-      // so the admin panel and subaccount creation see the same bank details.
-      const { error: docError } = await supabase
-        .from("doctors")
-        .update({
-          bank_name: billing.bank_name || null,
-          account_name: billing.account_holder_name || null,
-          account_number: billing.account_number || null,
-        })
-        .eq("profile_id", user.id);
-      if (docError) error = docError;
+      const hasRegulatedBank = !!(doctorBank?.paystack_subaccount_code || doctorBank?.bank_name || doctorBank?.account_name || doctorBank?.account_number);
+      if (hasRegulatedBank) {
+        const { data: existingChange } = await supabase.from("doctor_profile_changes" as any)
+          .select("id").eq("doctor_id", user.id).eq("field_name", "payout_bank_details").eq("status", "pending").limit(1).maybeSingle();
+        if (existingChange) {
+          error = { message: "A bank change is already awaiting admin approval." };
+        } else {
+          const validatedAt = new Date().toISOString();
+          const res = await supabase.from("doctor_profile_changes" as any).insert({
+            doctor_id: user.id,
+            field_name: "payout_bank_details",
+            old_value: {
+              bank_name: doctorBank?.bank_name || null,
+              account_name: doctorBank?.account_name || null,
+              account_number: doctorBank?.account_number || null,
+            },
+            new_value: {
+              bank_name: resolved.bank_name,
+              account_number: resolved.account_number,
+              validated_account_name: resolved.account_name,
+              bank_code: resolved.bank_code,
+              validated_at: validatedAt,
+            },
+          });
+          error = res.error;
+          submittedForApproval = !error;
+        }
+      } else {
+        const validatedAt = new Date().toISOString();
+        const res = await supabase.from("doctors").update({
+          bank_name: resolved.bank_name,
+          account_name: resolved.account_name,
+          account_number: resolved.account_number,
+          payout_bank_code: resolved.bank_code,
+          payout_validated_account_name: resolved.account_name,
+          payout_bank_validated_at: validatedAt,
+          payout_last_error: null,
+        } as any).eq("profile_id", user.id);
+        error = res.error;
+        if (!error) {
+          setDoctorBank((current: any) => ({
+            ...current,
+            bank_name: resolved.bank_name,
+            account_name: resolved.account_name,
+            account_number: resolved.account_number,
+            payout_bank_code: resolved.bank_code,
+            payout_bank_validated_at: validatedAt,
+          }));
+        }
+      }
     }
 
     setSaving(false);
+    setPendingResolution(null);
     if (error) {
       toast({ variant: "destructive", title: "Error saving billing details", description: error.message });
+    } else if (submittedForApproval) {
+      setBankChangePending(true);
+      toast({ title: "Bank change submitted for admin approval", description: "Your current Paystack payout account stays active until the approved replacement is updated." });
     } else {
-      toast({ title: "Billing details saved successfully" });
+      toast({ title: "Bank account validated and saved", description: `Paystack confirmed the account holder as ${resolved.account_name}.` });
     }
   };
 
@@ -206,7 +289,7 @@ const DoctorBilling = ({ user }: DoctorBillingProps) => {
           <CardTitle className="flex items-center gap-2 font-display">
             <Landmark className="h-5 w-5 text-primary" /> Payout Settings
           </CardTitle>
-          <p className="text-sm text-muted-foreground">Where we send your earnings. Required to receive payments.</p>
+          <p className="text-sm text-muted-foreground">Paystack sends your consultation share directly to this account. Doctors Onlining receives only the platform fee.</p>
         </CardHeader>
         <CardContent className="space-y-6">
           {/* Billing Entity */}
@@ -365,13 +448,36 @@ const DoctorBilling = ({ user }: DoctorBillingProps) => {
           )}
 
           {!isGroupMember && (
-            <Button onClick={handleSave} disabled={saving} className="gap-2 gradient-primary border-0 text-primary-foreground">
+            <Button onClick={handleSave} disabled={saving || bankChangePending} className="gap-2 gradient-primary border-0 text-primary-foreground">
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-              Save Billing Details
+              {bankChangePending ? "Bank Change Awaiting Approval" : "Validate & Save Billing Details"}
             </Button>
           )}
         </CardContent>
       </Card>
+
+      <Dialog open={!!pendingResolution} onOpenChange={(open) => { if (!open && !saving) setPendingResolution(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirm the Paystack account holder</DialogTitle>
+            <DialogDescription>Paystack resolved this bank account. Confirm that the account holder is correct before saving.</DialogDescription>
+          </DialogHeader>
+          {pendingResolution && (
+            <div className="rounded-lg border bg-muted/30 p-4 text-sm space-y-2">
+              <div><span className="text-muted-foreground">Account holder:</span> <strong>{pendingResolution.account_name}</strong></div>
+              <div><span className="text-muted-foreground">Bank:</span> {pendingResolution.bank_name}</div>
+              <div><span className="text-muted-foreground">Account:</span> •••• {pendingResolution.account_number.slice(-4)}</div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" disabled={saving} onClick={() => setPendingResolution(null)}>Cancel</Button>
+            <Button disabled={saving} onClick={persistBilling}>
+              {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
+              Confirm account holder
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

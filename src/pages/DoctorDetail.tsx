@@ -18,6 +18,7 @@ import {
 import Seo from "@/components/seo/Seo";
 import { fetchDoctorSlots, type DoctorSlot } from "@/lib/doctorSlots";
 import { format } from "date-fns";
+import { bookingOptionsFromDoctor, publicBookingLabel } from "@/lib/bookingOptions";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -37,6 +38,11 @@ interface DoctorData {
   license_number?: string | null;
   hpcsa_number?: string | null;
   slug?: string | null;
+  card_payment?: boolean | null;
+  medical_aid?: boolean | null;
+  bookable?: boolean | null;
+  booking_status?: string | null;
+  payout_ready?: boolean | null;
   profile: { full_name: string | null; avatar_url: string | null; city: string | null; country: string | null } | null;
   specialty: { name: string; icon: string | null } | null;
 }
@@ -138,6 +144,7 @@ const DoctorDetail = () => {
   }
 
   const name = doctor.profile?.full_name || "Doctor";
+  const booking = bookingOptionsFromDoctor(doctor);
   const initials = name.split(" ").map(n => n[0]).join("").slice(0, 2).toUpperCase();
   const displayName = /^dr\.?\s/i.test(name) ? name : `${doctor.title || "Dr."} ${name}`;
   const specialtyName = doctor.specialty?.name || "General Practitioner";
@@ -189,9 +196,10 @@ const DoctorDetail = () => {
               <div className="flex-1">
                 <div className="flex flex-wrap items-center gap-3">
                   <h1 className="font-display text-2xl font-bold text-foreground md:text-3xl">{displayName}</h1>
-                  <Badge variant="outline" className={doctor.is_available ? "border-success/30 bg-success/10 text-success" : "border-destructive/30 bg-destructive/10 text-destructive"}>
-                    {doctor.is_available ? "Available" : "Unavailable"}
+                  <Badge variant="outline" className={doctor.is_available && booking.bookable ? "border-success/30 bg-success/10 text-success" : "border-destructive/30 bg-destructive/10 text-destructive"}>
+                    {doctor.is_available && booking.bookable ? "Available" : "Unavailable"}
                   </Badge>
+                  <Badge variant={booking.bookable ? "outline" : "secondary"}>{publicBookingLabel(booking.status)}</Badge>
                 </div>
 
                 {doctor.specialty?.name && (
@@ -226,11 +234,15 @@ const DoctorDetail = () => {
                 </div>
               </div>
 
-              <Link to={`/dashboard?tab=book&doctor=${doctor.profile_id}`}>
-                <Button size="lg" className="gap-2 gradient-primary border-0 text-primary-foreground shadow-lg">
-                  <CalendarPlus className="h-5 w-5" /> Book Appointment
-                </Button>
-              </Link>
+              {booking.bookable ? (
+                <Link to={`/dashboard?tab=book&doctor=${doctor.profile_id}`}>
+                  <Button size="lg" className="gap-2 gradient-primary border-0 text-primary-foreground shadow-lg">
+                    <CalendarPlus className="h-5 w-5" /> Book Appointment
+                  </Button>
+                </Link>
+              ) : (
+                <Button size="lg" disabled variant="secondary">Coming soon</Button>
+              )}
             </div>
           </div>
         </section>
@@ -304,7 +316,9 @@ const DoctorDetail = () => {
                 <CardTitle className="flex items-center gap-2 font-display text-base"><Clock className="h-4 w-4 text-primary" /> Available Appointments</CardTitle>
               </CardHeader>
               <CardContent>
-                {availability.length === 0 ? (
+                {!booking.bookable ? (
+                  <p className="text-sm text-muted-foreground">Online booking is coming soon for this doctor.</p>
+                ) : availability.length === 0 ? (
                   <p className="text-sm text-muted-foreground">No available appointments in the next 15 days.</p>
                 ) : (
                   <div className="space-y-3">
@@ -368,11 +382,15 @@ const DoctorDetail = () => {
             </Card>
 
             {/* Book CTA */}
-            <Link to={`/dashboard?tab=book&doctor=${doctor.profile_id}`} className="block">
-              <Button className="w-full gap-2 gradient-primary border-0 text-primary-foreground shadow-lg" size="lg">
-                <CalendarPlus className="h-5 w-5" /> Book Appointment
-              </Button>
-            </Link>
+            {booking.bookable ? (
+              <Link to={`/dashboard?tab=book&doctor=${doctor.profile_id}`} className="block">
+                <Button className="w-full gap-2 gradient-primary border-0 text-primary-foreground shadow-lg" size="lg">
+                  <CalendarPlus className="h-5 w-5" /> Book Appointment
+                </Button>
+              </Link>
+            ) : (
+              <Button className="w-full" size="lg" disabled variant="secondary">Coming soon</Button>
+            )}
           </div>
         </div>
       </main>

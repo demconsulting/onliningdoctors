@@ -1691,6 +1691,10 @@ export type Database = {
           languages: string[] | null
           license_document_path: string | null
           license_number: string | null
+          payout_bank_code: string | null
+          payout_bank_validated_at: string | null
+          payout_last_error: string | null
+          payout_validated_account_name: string | null
           paystack_subaccount_code: string | null
           physical_practice_address: string | null
           practice_address: string | null
@@ -1750,6 +1754,10 @@ export type Database = {
           languages?: string[] | null
           license_document_path?: string | null
           license_number?: string | null
+          payout_bank_code?: string | null
+          payout_bank_validated_at?: string | null
+          payout_last_error?: string | null
+          payout_validated_account_name?: string | null
           paystack_subaccount_code?: string | null
           physical_practice_address?: string | null
           practice_address?: string | null
@@ -1808,6 +1816,10 @@ export type Database = {
           languages?: string[] | null
           license_document_path?: string | null
           license_number?: string | null
+          payout_bank_code?: string | null
+          payout_bank_validated_at?: string | null
+          payout_last_error?: string | null
+          payout_validated_account_name?: string | null
           paystack_subaccount_code?: string | null
           physical_practice_address?: string | null
           practice_address?: string | null
@@ -4811,6 +4823,10 @@ export type Database = {
           owner_doctor_name: string
           owner_hpcsa_number: string
           owner_id: string
+          payout_bank_code: string | null
+          payout_bank_validated_at: string | null
+          payout_last_error: string | null
+          payout_validated_account_name: string | null
           paystack_subaccount_code: string | null
           phone: string
           photo_urls: string[]
@@ -4847,6 +4863,10 @@ export type Database = {
           owner_doctor_name: string
           owner_hpcsa_number: string
           owner_id: string
+          payout_bank_code?: string | null
+          payout_bank_validated_at?: string | null
+          payout_last_error?: string | null
+          payout_validated_account_name?: string | null
           paystack_subaccount_code?: string | null
           phone: string
           photo_urls?: string[]
@@ -4882,6 +4902,10 @@ export type Database = {
           owner_doctor_name?: string
           owner_hpcsa_number?: string
           owner_id?: string
+          payout_bank_code?: string | null
+          payout_bank_validated_at?: string | null
+          payout_last_error?: string | null
+          payout_validated_account_name?: string | null
           paystack_subaccount_code?: string | null
           phone?: string
           photo_urls?: string[]
@@ -7594,6 +7618,17 @@ export type Database = {
           start_time: string
         }[]
       }
+      get_doctor_booking_options: {
+        Args: { _doctor_id: string }
+        Returns: {
+          bookable: boolean
+          card: boolean
+          medical_aid: boolean
+          payout_ready: boolean
+          reasons: string[]
+          status: string
+        }[]
+      }
       get_doctor_busy_ranges: {
         Args: { _doctor_id: string; _from: string; _to: string }
         Returns: {
@@ -7782,6 +7817,9 @@ export type Database = {
         Returns: {
           avatar_url: string
           bio: string
+          bookable: boolean
+          booking_status: string
+          card_payment: boolean
           city: string
           consultation_category: Json
           consultation_category_id: string
@@ -7796,6 +7834,8 @@ export type Database = {
           is_available: boolean
           is_verified: boolean
           languages: string[]
+          medical_aid: boolean
+          payout_ready: boolean
           practice_logo_url: string
           practice_name: string
           profile_id: string

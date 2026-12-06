@@ -20,6 +20,8 @@ import { useFoundingSlots } from "@/hooks/useFoundingSlots";
 import { Crown } from "lucide-react";
 import { resolveFeeSettings } from "@/lib/feeCalculator";
 import { PROFILE_COLUMNS } from "@/lib/profileColumns";
+import { bookingOptionsFromRpc, type BookingOptions } from "@/lib/bookingOptions";
+import DoctorGoLiveChecklist from "@/components/doctor/DoctorGoLiveChecklist";
 
 interface Props {
   user: User;
@@ -37,6 +39,7 @@ const DoctorOverview = ({ user, doctorCountry, onNavigateTab }: Props) => {
   const [doctor, setDoctor] = useState<any>(null);
   const [hasAvailability, setHasAvailability] = useState(false);
   const [hasPricing, setHasPricing] = useState(false);
+  const [bookingOptions, setBookingOptions] = useState<BookingOptions | null>(null);
   const [foundingPlan, setFoundingPlan] = useState<any>(null);
   const [foundingApp, setFoundingApp] = useState<any>(null);
   const [applyOpen, setApplyOpen] = useState(false);
@@ -46,7 +49,7 @@ const DoctorOverview = ({ user, doctorCountry, onNavigateTab }: Props) => {
   useEffect(() => {
     const load = async () => {
       const monthStart = startOfMonth(new Date()).toISOString();
-      const [profRes, docRes, apptRes, payRes, availRes] = await Promise.all([
+      const [profRes, docRes, apptRes, payRes, availRes, optionsRes] = await Promise.all([
         supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", user.id).single(),
         supabase.from("doctors").select("*").eq("profile_id", user.id).single(),
         supabase.from("appointments")
@@ -62,7 +65,9 @@ const DoctorOverview = ({ user, doctorCountry, onNavigateTab }: Props) => {
           .eq("status", "success")
           .gte("created_at", monthStart),
         supabase.from("doctor_availability").select("id").eq("doctor_id", user.id).limit(1),
+        supabase.rpc("get_doctor_booking_options" as any, { _doctor_id: user.id }).maybeSingle(),
       ]);
+      setBookingOptions(bookingOptionsFromRpc(optionsRes.data as any));
 
       if (profRes.data) setProfile(profRes.data);
       if (docRes.data) {
@@ -200,6 +205,16 @@ const DoctorOverview = ({ user, doctorCountry, onNavigateTab }: Props) => {
           hint={completion.pct === 100 ? "All set" : "Add a few details"}
         />
       </div>
+
+      {bookingOptions && (
+        <DoctorGoLiveChecklist
+          doctor={doctor}
+          options={bookingOptions}
+          hasAvailability={hasAvailability}
+          hasPricing={hasPricing}
+          onNavigateTab={onNavigateTab}
+        />
+      )}
 
       {/* Availability + quick actions */}
       <div className="grid gap-4 lg:grid-cols-3">

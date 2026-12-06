@@ -157,7 +157,7 @@ const Doctors = () => {
     return result;
   }, [doctors, search, selectedSpecialty, sortBy, availableOnly, specialties]);
 
-  const availableNow = useMemo(() => filtered.filter((d) => d.is_available), [filtered]);
+  const availableNow = useMemo(() => filtered.filter((d) => d.is_available && d.bookable === true), [filtered]);
   const allOthers = useMemo(
     () => (availableOnly ? filtered : filtered.filter((d) => !d.is_available || !availableNow.slice(0, 3).includes(d))),
     [filtered, availableNow, availableOnly]

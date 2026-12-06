@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Star, Clock, Video, User, ShieldCheck, MessageSquare, CreditCard, HeartPulse, MapPin } from "lucide-react";
 import { formatCurrency } from "@/lib/currency";
+import { bookingOptionsFromDoctor, publicBookingLabel } from "@/lib/bookingOptions";
 
 interface Doctor {
   id: string;
@@ -22,6 +23,11 @@ interface Doctor {
   hpcsa_number?: string | null;
   slug?: string | null;
   accepted_payment_method?: "medical_aid_only" | "card_only" | "both" | null;
+  card_payment?: boolean | null;
+  medical_aid?: boolean | null;
+  bookable?: boolean | null;
+  booking_status?: string | null;
+  payout_ready?: boolean | null;
   profile: { full_name: string | null; avatar_url: string | null; city: string | null; suburb: string | null; country: string | null } | null;
   specialty: { name: string; icon: string | null } | null;
 }
@@ -47,7 +53,8 @@ interface DoctorCardNewProps {
 const DoctorCardNew = ({ doctor, onBookNextAvailable }: DoctorCardNewProps) => {
   const name = doctor.profile?.full_name || "Doctor";
   const displayName = `${doctor.title ? `${doctor.title} ` : "Dr. "}${name}`;
-  const isAvailable = !!doctor.is_available;
+  const booking = bookingOptionsFromDoctor(doctor);
+  const isAvailable = booking.bookable && !!doctor.is_available;
   const nextAvailableLabel = formatNextAvailable(doctor.next_available_at);
 
   const locationParts = [doctor.profile?.suburb, doctor.profile?.city].filter(Boolean);
@@ -157,29 +164,17 @@ const DoctorCardNew = ({ doctor, onBookNextAvailable }: DoctorCardNewProps) => {
           <Badge variant="outline" className="text-[10px] gap-1 text-muted-foreground border-border/60">
             <ShieldCheck className="h-3 w-3" /> POPIA Compliant
           </Badge>
-          {(() => {
-            const apm = doctor.accepted_payment_method || "both";
-            if (apm === "both") return (
-              <Badge variant="outline" className="text-[10px] gap-1 border-primary/40 text-primary">
-                <CreditCard className="h-3 w-3" /> Medical Aid & Card Payments
-              </Badge>
-            );
-            if (apm === "card_only") return (
-              <Badge variant="outline" className="text-[10px] gap-1 border-primary/40 text-primary">
-                <CreditCard className="h-3 w-3" /> Card Payments Accepted
-              </Badge>
-            );
-            return (
-              <Badge variant="outline" className="text-[10px] gap-1 border-primary/40 text-primary">
-                <HeartPulse className="h-3 w-3" /> Medical Aid Accepted
-              </Badge>
-            );
-          })()}
+          <Badge variant={booking.bookable ? "outline" : "secondary"} className="text-[10px] gap-1 border-primary/40 text-primary">
+            {booking.card ? <CreditCard className="h-3 w-3" /> : <HeartPulse className="h-3 w-3" />}
+            {publicBookingLabel(booking.status)}
+          </Badge>
         </div>
 
         {/* Action Buttons */}
         <div className="flex gap-2 pt-1">
-          {isAvailable || doctor.next_available_at ? (
+          {!booking.bookable ? (
+            <Button disabled className="flex-1" size="default" variant="secondary">Coming soon</Button>
+          ) : isAvailable || doctor.next_available_at ? (
             <Button
               onClick={() => onBookNextAvailable?.(doctor)}
               className="flex-1 gradient-primary border-0 text-primary-foreground shadow-md shadow-primary/10"
@@ -188,9 +183,7 @@ const DoctorCardNew = ({ doctor, onBookNextAvailable }: DoctorCardNewProps) => {
               {isAvailable ? "Book Now" : "Book Next Available"}
             </Button>
           ) : (
-            <Button disabled className="flex-1" size="default" variant="secondary">
-              No appointments available
-            </Button>
+            <Button disabled className="flex-1" size="default" variant="secondary">No appointments available</Button>
           )}
           <Button asChild variant="outline" size="default">
             <Link to={`/doctors/${doctor.slug || doctor.profile_id}`}>Profile</Link>

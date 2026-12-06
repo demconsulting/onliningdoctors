@@ -50,3 +50,11 @@
 - [x] Report active default/founding plans and Paystack gateway payer before changes.
 - [x] Restore requested fixed bands and 3% gateway estimate without changing settlement routing or historical payments.
 - [x] Replace fee examples and founding labels with active-plan calculations; 84 tests pass and simulated standard/founding Wallet checks passed. Real signed-in checks unavailable for user-managed Supabase.
+
+# Doctor booking options and direct settlement
+- [x] Add server-side card/medical-aid booking eligibility and use it consistently in directory, profiles, booking and co-payment flows.
+- [x] Enforce active Paystack subaccount and platform fee on every card initialization; audited 33 historical initializations without subaccounts (11 successful, 22 expired) without altering payments.
+- [x] Validate bank accounts with Paystack, automate subaccount creation on approval, and update existing subaccounts after approved bank changes; Paystack errors reach the admin/doctor UI.
+- [x] Add admin booking-status badges/reasons and a doctor go-live checklist for both payment paths.
+- [x] Verify anonymous booking options and Coming soon/no-book behavior on directory and profile, 96 app tests, type checks and builds; all three current public doctors correctly show Coming soon until one payment path is configured.
+- [ ] Exercise real signed-in patient/admin journeys and real Paystack resolve/create/update/settlement calls: external Supabase test sessions and safe live bank/payment fixtures are unavailable; no real bank details or payments were changed.

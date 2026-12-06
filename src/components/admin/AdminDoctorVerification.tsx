@@ -14,6 +14,9 @@ import { Switch } from "@/components/ui/switch";
 import { Crown } from "lucide-react";
 import { useFoundingDoctorSlots } from "@/hooks/useFoundingDoctorSlots";
 import AdminAvatarEditor from "@/components/admin/AdminAvatarEditor";
+import { bookingOptionsFromRpc, type BookingOptions } from "@/lib/bookingOptions";
+import DoctorBookingStatusBadge from "@/components/admin/DoctorBookingStatusBadge";
+import { functionErrorMessage } from "@/lib/functionError";
 
 
 interface DoctorRow {
@@ -47,6 +50,7 @@ interface DoctorRow {
   has_availability?: boolean;
   reminders_sent?: number;
   last_email_at?: string | null;
+  bookingOptions?: BookingOptions;
 }
 
 const AdminDoctorVerification = () => {
@@ -88,8 +92,14 @@ const AdminDoctorVerification = () => {
         if (!cur.last || log.sent_at > cur.last) cur.last = log.sent_at;
         emailMap.set(log.doctor_profile_id, cur);
       }
+      const bookingRows = await Promise.all(rows.map(async (row) => {
+        const { data } = await supabase.rpc("get_doctor_booking_options" as any, { _doctor_id: row.profile_id }).maybeSingle();
+        return { doctorId: row.profile_id, options: bookingOptionsFromRpc(data as any) };
+      }));
+      const bookingMap = new Map(bookingRows.map((row) => [row.doctorId, row.options]));
       for (const r of rows) {
         r.has_availability = availSet.has(r.profile_id);
+        r.bookingOptions = bookingMap.get(r.profile_id);
         const e = emailMap.get(r.profile_id);
         r.reminders_sent = e?.reminders ?? 0;
         r.last_email_at = e?.last ?? null;
@@ -119,6 +129,26 @@ const AdminDoctorVerification = () => {
       toast({ variant: "destructive", title: "Update failed", description: error.message });
     } else {
       toast({ title: verify ? "Doctor verified" : "Doctor unverified" });
+      if (verify) {
+        const doctor = doctors.find((row) => row.id === doctorId);
+        const functionName = doctor?.practice_type === "group_member" && doctor.practice_id
+          ? "create-practice-subaccount"
+          : "create-paystack-subaccount";
+        const { data: payoutData, error: payoutError } = await supabase.functions.invoke(functionName, {
+          body: doctor?.practice_type === "group_member" && doctor.practice_id
+            ? { practice_id: doctor.practice_id, sync_bank_details: true }
+            : { doctor_id: profileId, sync_bank_details: true },
+        });
+        if (payoutError || payoutData?.error) {
+          toast({
+            variant: "destructive",
+            title: "Doctor verified, but payout account setup needs attention",
+            description: await functionErrorMessage(payoutError, payoutData),
+          });
+        } else {
+          toast({ title: "Paystack payout account ready", description: `Account holder: ${payoutData?.account_name || "confirmed by Paystack"}` });
+        }
+      }
       try {
         await supabase.functions.invoke("send-doctor-email", {
           body: { doctorProfileId: profileId, verified: verify },
@@ -344,8 +374,9 @@ const AdminDoctorVerification = () => {
           <span className="text-muted-foreground">
             BHF: {d.bhf_number || "Private / Cash Only"}
           </span>
+          <DoctorBookingStatusBadge options={d.bookingOptions} />
           <span>
-            {d.paystack_subaccount_code ? (
+            {d.paystack_subaccount_code && d.is_payout_verified ? (
               <Badge variant="outline" className="gap-1 text-[10px] text-green-600 border-green-600/30">
                 <Check className="h-3 w-3" /> {d.practice_type === "group_member" ? "Practice payout" : "Subaccount active"}
               </Badge>

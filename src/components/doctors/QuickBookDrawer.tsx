@@ -15,6 +15,8 @@ import { format, addDays, isSameDay } from "date-fns";
 import { cn } from "@/lib/utils";
 import type { Doctor } from "./DoctorCardNew";
 import { fetchDoctorSlots, type DoctorSlot } from "@/lib/doctorSlots";
+import { bookingOptionsFromDoctor } from "@/lib/bookingOptions";
+import { functionErrorMessage } from "@/lib/functionError";
 
 interface QuickBookDrawerProps {
   doctor: Doctor | null;
@@ -96,9 +98,8 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
         if (!cancelled) setLoading(false);
       }
 
-      // Default payment method based on doctor's accepted methods
-      const apm = (doctor as any).accepted_payment_method || "both";
-      setPayMethod(apm === "medical_aid_only" ? "medical_aid" : "card");
+      // Only the server-derived options may enable a payment path.
+      setPayMethod(doctor.card_payment === true ? "card" : "medical_aid");
     })();
     return () => { cancelled = true; };
   }, [open, doctor, defaultAt, navigate, onOpenChange]);
@@ -133,9 +134,9 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
   const doctorCountry = doctor?.profile?.country ?? null;
   const currencyCode = getCurrencyCode(doctorCountry);
   const fee = doctor?.consultation_fee != null ? Number(doctor.consultation_fee) : 0;
-  const acceptedPm = (doctor as any)?.accepted_payment_method || "both";
-  const allowCard = acceptedPm === "card_only" || acceptedPm === "both";
-  const allowAid = acceptedPm === "medical_aid_only" || acceptedPm === "both";
+  const booking = bookingOptionsFromDoctor(doctor);
+  const allowCard = booking.card;
+  const allowAid = booking.medicalAid;
 
   const releaseReservation = useCallback(async (id: string | null) => {
     if (!id) return;
@@ -148,7 +149,11 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
   }, [reservationId, releaseReservation, onOpenChange]);
 
   const handleConfirm = async () => {
-    if (!doctor || !userId || !selectedStart) return;
+    if (!doctor || !userId || !selectedStart || !bookingOptionsFromDoctor(doctor).bookable) return;
+    if (payMethod === "card" && !bookingOptionsFromDoctor(doctor).card) {
+      toast({ variant: "destructive", title: "Card payment is not available for this doctor" });
+      return;
+    }
     if (payMethod === "medical_aid") {
       // Medical aid flow is more involved — hand off to the full booking page.
       const params = new URLSearchParams();
@@ -238,7 +243,7 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
       if (payErr || (payData as any)?.error) {
         setSubmitting(false);
         await releaseReservation(resId as string);
-        toast({ variant: "destructive", title: "Payment failed to start", description: (payData as any)?.error || payErr?.message || "Try again" });
+        toast({ variant: "destructive", title: "Payment failed to start", description: await functionErrorMessage(payErr, payData) });
         return;
       }
       if ((payData as any)?.authorization_url) {
@@ -302,6 +307,12 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
           {checkingAuth || loading ? (
             <div className="flex justify-center py-16">
               <Loader2 className="h-6 w-6 animate-spin text-primary" />
+            </div>
+          ) : !booking.bookable ? (
+            <div className="rounded-lg border border-border bg-muted/30 p-6 text-center">
+              <CalendarClock className="mx-auto mb-2 h-8 w-8 text-muted-foreground/40" />
+              <p className="text-sm font-medium">Coming soon</p>
+              <p className="text-sm text-muted-foreground">This doctor has not enabled an online booking payment method yet.</p>
             </div>
           ) : slots.length === 0 ? (
             <div className="rounded-lg border border-border bg-muted/30 p-6 text-center">
@@ -440,7 +451,7 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
           )}
         </div>
 
-        {!checkingAuth && !loading && slots.length > 0 && (
+        {!checkingAuth && !loading && booking.bookable && slots.length > 0 && (
           <div className="sticky bottom-0 border-t bg-background/95 backdrop-blur p-4">
             <Button
               className="w-full gradient-primary border-0 text-primary-foreground"

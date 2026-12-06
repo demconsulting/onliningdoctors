@@ -90,7 +90,7 @@ const MedicalAidPanel = ({ patientId, doctorId, dependentId = null, currencySymb
     setRequests(r || []);
     setLoading(false);
 
-    const active = (r || []).find((row: any) => row.status === "approved" || row.status === "copay_requested");
+    const active = (r || []).find((row: any) => ["approved", "copay_requested", "private_requested"].includes(row.status));
     onActiveRequestChange(active ? {
       id: active.id, status: active.status,
       approved_rate: active.approved_rate, copayment_amount: active.copayment_amount,
@@ -167,7 +167,7 @@ const MedicalAidPanel = ({ patientId, doctorId, dependentId = null, currencySymb
   if (loading) return <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>;
 
   const hasPending = requests.some((r: any) => r.status === "pending");
-  const active = requests.find((r: any) => r.status === "approved" || r.status === "copay_requested");
+  const active = requests.find((r: any) => ["approved", "copay_requested", "private_requested"].includes(r.status));
 
   return (
     <div className="space-y-4">
@@ -203,6 +203,9 @@ const MedicalAidPanel = ({ patientId, doctorId, dependentId = null, currencySymb
                         Co-payment: <strong>{formatCurrency(r.copayment_amount, doctorCountry || currencySymbol)}</strong>
                         {r.approved_rate != null && <> · Consultation: <strong>{formatCurrency(r.approved_rate, doctorCountry || currencySymbol)}</strong></>}
                       </p>
+                    )}
+                    {r.status === "private_requested" && (
+                      <p className="text-xs mt-1">This request has been converted to a private consultation.</p>
                     )}
                     {r.doctor_notes && <p className="text-xs text-muted-foreground mt-1 italic">"{r.doctor_notes}"</p>}
                   </div>

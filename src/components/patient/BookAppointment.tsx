@@ -20,6 +20,9 @@ import { format, isBefore, startOfDay } from "date-fns";
 import { fetchDoctorSlots, slotsOnDate, type DoctorSlot } from "@/lib/doctorSlots";
 import { cn } from "@/lib/utils";
 import MedicalAidPanel, { type ActiveMedicalAidRequest } from "@/components/patient/MedicalAidPanel";
+import { bookingOptionsFromDoctor, publicBookingLabel } from "@/lib/bookingOptions";
+import { functionErrorMessage } from "@/lib/functionError";
+import { medicalAidPaymentRoute } from "@/lib/medicalAidPayment";
 
 interface BookAppointmentProps {
   user: User;
@@ -131,8 +134,9 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
   // preselected doctor is always available (matches public listing behaviour).
   useEffect(() => {
     if (!preselectDoctorId) return;
-    if (doctors.some(d => d.profile_id === preselectDoctorId)) {
-      setSelectedDoctor(preselectDoctorId);
+    const preselected = doctors.find(d => d.profile_id === preselectDoctorId);
+    if (preselected) {
+      if (bookingOptionsFromDoctor(preselected).bookable) setSelectedDoctor(preselectDoctorId);
       return;
     }
     if (!selectedSpecialty || loadingDoctors) return;
@@ -156,7 +160,11 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
           profile: { id: data.profile_id, full_name: data.full_name, avatar_url: data.avatar_url, city: data.city, country: data.country },
         };
         setDoctors(prev => (prev.some(d => d.profile_id === preselectDoctorId) ? prev : [merged, ...prev]));
-        setSelectedDoctor(preselectDoctorId);
+        if (bookingOptionsFromDoctor(merged).bookable) {
+          setSelectedDoctor(preselectDoctorId);
+        } else {
+          toast({ title: "Booking coming soon", description: "This doctor has not enabled an online booking payment method yet." });
+        }
       });
     return () => { cancelled = true; };
   }, [preselectDoctorId, doctors, selectedSpecialty, loadingDoctors, toast]);
@@ -211,8 +219,8 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
     supabase.from("doctor_pricing_tiers").select("*").eq("doctor_id", selectedDoctor).eq("is_active", true)
       .then(({ data }) => setDoctorTiers(data || []));
     const doc = doctors.find(d => d.profile_id === selectedDoctor);
-    const accepted = (doc as any)?.accepted_payment_method || "both";
-    setPaymentMethodType(accepted === "medical_aid_only" ? "medical_aid" : "card");
+    const options = bookingOptionsFromDoctor(doc);
+    setPaymentMethodType(options.card ? "card" : "medical_aid");
   }, [selectedDoctor, doctors]);
 
   const [activeMedicalAid, setActiveMedicalAid] = useState<ActiveMedicalAidRequest | null>(null);
@@ -256,15 +264,19 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
       return;
     }
 
-    // Enforce the doctor's accepted payment methods
+    // Enforce the server-derived payment methods, including payout readiness.
     const selectedDocCheck = doctors.find(d => d.profile_id === selectedDoctor);
-    const accepted = (selectedDocCheck as any)?.accepted_payment_method || "both";
-    if (paymentMethodType === "card" && accepted === "medical_aid_only") {
-      toast({ variant: "destructive", title: "Card payments not accepted", description: "This doctor only accepts Medical Aid." });
+    const bookingOptions = bookingOptionsFromDoctor(selectedDocCheck);
+    if (!bookingOptions.bookable) {
+      toast({ variant: "destructive", title: "Booking coming soon", description: "This doctor has not enabled an online booking payment method yet." });
       return;
     }
-    if (paymentMethodType === "medical_aid" && accepted === "card_only") {
-      toast({ variant: "destructive", title: "Medical Aid not accepted", description: "This doctor only accepts Card payments." });
+    if (paymentMethodType === "card" && !bookingOptions.card) {
+      toast({ variant: "destructive", title: "Card payments unavailable", description: "Choose medical aid if offered, or contact the practice." });
+      return;
+    }
+    if (paymentMethodType === "medical_aid" && !bookingOptions.medicalAid) {
+      toast({ variant: "destructive", title: "Medical Aid unavailable", description: "This doctor is not currently configured for medical aid bookings." });
       return;
     }
 
@@ -285,14 +297,20 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
     const cardTier = doctorTiers.find((t: any) => t.tier_type === "private") || doctorTiers[0];
     // Source of truth for what the patient pays = the doctor's listed consultation_fee shown in the UI.
     // Fall back to the private pricing tier only if the doctor has no listed fee.
+    const privateFee = selectedDoc?.consultation_fee != null ? Number(selectedDoc.consultation_fee) : (cardTier ? Number(cardTier.price) : 0);
     const fee = isMedicalAid
-      ? Number(activeMedicalAid?.copayment_amount ?? activeMedicalAid?.approved_rate ?? 0)
-      : (selectedDoc?.consultation_fee != null
-          ? Number(selectedDoc.consultation_fee)
-          : (cardTier ? Number(cardTier.price) : 0));
+      ? (activeMedicalAid?.status === "private_requested" ? privateFee : Number(activeMedicalAid?.copayment_amount ?? 0))
+      : privateFee;
     const tierType = isMedicalAid ? "medical_aid" : "private";
-    // For medical aid: only collect co-payment now; full consult settled separately by scheme
-    const needsPayment = fee > 0;
+    // Without a subaccount, medical-aid co-payments/private conversions are paid to the practice directly.
+    const medicalAidRoute = medicalAidPaymentRoute({
+      status: activeMedicalAid?.status,
+      copaymentAmount: activeMedicalAid?.copayment_amount,
+      privateFee,
+      payoutAccountActive: bookingOptions.payoutReady,
+    });
+    const payDirectlyToPractice = isMedicalAid && medicalAidRoute === "practice";
+    const needsPayment = isMedicalAid ? medicalAidRoute === "card" : fee > 0;
 
     const { data: apptData, error } = await supabase.from("appointments").insert({
       patient_id: user.id,
@@ -351,7 +369,9 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
                 consultation_type: tierType,
                 payment_method: paymentMethodType,
                 medical_aid_request_id: isMedicalAid ? activeMedicalAid?.id || null : null,
-                transaction_type: paymentMethodType === "medical_aid" ? "medical_aid_consultation" : "card_consultation",
+                transaction_type: paymentMethodType === "medical_aid"
+                  ? (activeMedicalAid?.status === "private_requested" ? "medical_aid_private_conversion" : "medical_aid_consultation")
+                  : "card_consultation",
               },
             }
           );
@@ -361,7 +381,7 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
             toast({
               variant: "destructive",
               title: "Payment initialization failed",
-              description: payData?.error || payError?.message || "Could not start payment",
+              description: await functionErrorMessage(payError, payData),
             });
             return;
           }
@@ -389,7 +409,12 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
     }).catch((err) => console.error("Email send failed:", err));
 
     setLoading(false);
-    toast({ title: "Appointment booked!", description: `With ${selectedDoc?.profile?.full_name || "doctor"} on ${format(selectedDate, "yyyy-MM-dd")}` });
+    toast({
+      title: "Appointment booked!",
+      description: payDirectlyToPractice
+        ? `${activeMedicalAid?.status === "private_requested" ? "Pay the consultation fee" : "Pay the co-payment"} directly to the practice.`
+        : `With ${selectedDoc?.profile?.full_name || "doctor"} on ${format(selectedDate, "yyyy-MM-dd")}`,
+    });
     setSelectedDoctor("");
     setSelectedDate(undefined);
     setTime("");
@@ -563,14 +588,17 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
                         const initials = name.split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase();
                         const isSelected = selectedDoctor === doc.profile_id;
                         const docCountry = doc.profile?.country || "";
+                        const docBooking = bookingOptionsFromDoctor(doc);
                         return (
                           <div
                             key={doc.profile_id}
-                            onClick={() => setSelectedDoctor(doc.profile_id)}
-                            className={`cursor-pointer rounded-lg border p-3 transition-colors ${
+                            onClick={() => docBooking.bookable && setSelectedDoctor(doc.profile_id)}
+                            aria-disabled={!docBooking.bookable}
+                            className={`rounded-lg border p-3 transition-colors ${
+                              !docBooking.bookable ? "cursor-not-allowed opacity-70 border-border" :
                               isSelected
-                                ? "border-primary bg-primary/5 ring-1 ring-primary"
-                                : "border-border hover:border-primary/40 hover:bg-muted/30"
+                                ? "cursor-pointer border-primary bg-primary/5 ring-1 ring-primary"
+                                : "cursor-pointer border-border hover:border-primary/40 hover:bg-muted/30"
                             }`}
                           >
                             <div className="flex items-start gap-3">
@@ -584,6 +612,7 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-2">
                                   <p className="text-sm font-semibold text-foreground truncate">{doc.title || "Dr."} {name}</p>
+                                  <Badge variant={docBooking.bookable ? "outline" : "secondary"} className="text-[10px]">{publicBookingLabel(docBooking.status)}</Badge>
                                   {isSelected && <Check className="h-4 w-4 text-primary shrink-0" />}
                                 </div>
                                 <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -608,7 +637,7 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
                             </div>
                             {isSelected && (
                               <div className="mt-2 pt-2 border-t border-border">
-                                <Link to={`/doctors/${doc.profile_id}`} target="_blank" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+                                <Link to={`/doctors/${doc.slug || doc.profile_id}`} target="_blank" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
                                   View full profile <ExternalLink className="h-3 w-3" />
                                 </Link>
                               </div>
@@ -634,11 +663,17 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
                 const cardFee = selectedDoc?.consultation_fee
                   ?? (doctorTiers.find((t: any) => t.tier_type === "private") || doctorTiers[0])?.price
                   ?? 0;
-                const maidFee = activeMedicalAid?.approved_rate ?? null;
+                const maidFee = activeMedicalAid?.status === "private_requested" ? cardFee : activeMedicalAid?.approved_rate ?? null;
                 const maidCopay = activeMedicalAid?.copayment_amount ?? null;
-                const accepted = (selectedDoc as any)?.accepted_payment_method || "both";
-                const allowCard = accepted === "card_only" || accepted === "both";
-                const allowMedicalAid = accepted === "medical_aid_only" || accepted === "both";
+                const options = bookingOptionsFromDoctor(selectedDoc);
+                const allowCard = options.card;
+                const allowMedicalAid = options.medicalAid;
+                const payPracticeDirectly = paymentMethodType === "medical_aid" && medicalAidPaymentRoute({
+                  status: activeMedicalAid?.status,
+                  copaymentAmount: maidCopay,
+                  privateFee: Number(cardFee),
+                  payoutAccountActive: options.payoutReady,
+                }) === "practice";
                 return (
                   <div className="space-y-3">
                     <Label>Payment Method *</Label>
@@ -678,6 +713,14 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
                         doctorCountry={docCountry}
                         onActiveRequestChange={setActiveMedicalAid}
                       />
+                    )}
+
+                    {payPracticeDirectly && (
+                      <div className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-foreground">
+                        {activeMedicalAid?.status === "private_requested"
+                          ? "Pay the consultation fee directly to the practice."
+                          : "Pay the co-payment directly to the practice."}
+                      </div>
                     )}
 
                     {paymentMethodType === "medical_aid" && activeMedicalAid && (
