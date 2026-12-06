@@ -13,6 +13,7 @@ import Navbar from "@/components/layout/Navbar";
 import { getCountries } from "@/data/locations";
 import logoSrc from "@/assets/logo.png";
 import { checkDoctorIdentity, DUPLICATE_IDENTITY_MESSAGE } from "@/lib/doctorIdentity";
+import { HPCSA_FORMAT_MESSAGE, isValidHpcsaNumber, normalizeHpcsaNumber } from "@/lib/hpcsa";
 
 const DoctorOnboarding = () => {
   const navigate = useNavigate();
@@ -50,9 +51,14 @@ const DoctorOnboarding = () => {
       toast({ variant: "destructive", title: "Please fill all required fields" });
       return;
     }
+    const normalizedLicenseNumber = normalizeHpcsaNumber(licenseNumber);
+    if (!isValidHpcsaNumber(normalizedLicenseNumber)) {
+      toast({ variant: "destructive", title: "Invalid HPCSA format", description: HPCSA_FORMAT_MESSAGE });
+      return;
+    }
     setSubmitting(true);
     const { data: { user: currentUser } } = await supabase.auth.getUser();
-    const identity = await checkDoctorIdentity(currentUser?.email, licenseNumber, currentUser?.id ?? null);
+    const identity = await checkDoctorIdentity(currentUser?.email, normalizedLicenseNumber, currentUser?.id ?? null);
     if (identity.emailTaken || identity.hpcsaTaken) {
       setSubmitting(false);
       setHpcsaError(true);
@@ -61,7 +67,7 @@ const DoctorOnboarding = () => {
     }
     setHpcsaError(false);
     const { error } = await supabase.rpc("complete_doctor_signup", {
-      _license_number: licenseNumber.trim(),
+      _license_number: normalizedLicenseNumber,
       _title: title,
       _country: country,
     });
@@ -122,7 +128,10 @@ const DoctorOnboarding = () => {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="license">HPCSA Registration Number <span className="text-destructive">*</span></Label>
-                <Input id="license" placeholder="e.g. MP-0612345" value={licenseNumber} onChange={(e) => setLicenseNumber(e.target.value)} required />
+                <Input id="license" placeholder="e.g. MP0877751" value={licenseNumber} onChange={(e) => setLicenseNumber(normalizeHpcsaNumber(e.target.value))} required />
+                <p className={`text-xs ${licenseNumber && !isValidHpcsaNumber(licenseNumber) ? "font-medium text-destructive" : "text-muted-foreground"}`}>
+                  {licenseNumber && !isValidHpcsaNumber(licenseNumber) ? `Invalid HPCSA format. ${HPCSA_FORMAT_MESSAGE}` : HPCSA_FORMAT_MESSAGE}
+                </p>
                 {hpcsaError && <p className="text-xs font-medium text-destructive">{DUPLICATE_IDENTITY_MESSAGE}</p>}
               </div>
               <div className="space-y-2">

@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { normalizeHpcsaNumber } from "@/lib/hpcsa";
 
 export const DUPLICATE_IDENTITY_MESSAGE =
   "An account or HPCSA number with these details already exists.";
@@ -19,7 +20,7 @@ export const checkDoctorIdentity = async (
 ): Promise<DoctorIdentityCheck> => {
   const { data, error } = await supabase.rpc("check_doctor_identity_available", {
     _email: email?.trim() || null,
-    _hpcsa: hpcsa?.trim() || null,
+    _hpcsa: normalizeHpcsaNumber(hpcsa) || null,
     _exclude_user: excludeUserId || null,
   });
   if (error) {

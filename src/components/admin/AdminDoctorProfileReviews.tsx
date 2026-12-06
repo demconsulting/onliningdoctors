@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { functionErrorMessage } from "@/lib/functionError";
+import { HPCSA_FORMAT_MESSAGE, isValidHpcsaNumber } from "@/lib/hpcsa";
 
 type ChangeStatus = "pending" | "approved" | "rejected" | "needs_info";
 
@@ -47,6 +48,9 @@ const fmt = (v: any) => {
   if (typeof v === "string") return v || "—";
   try { return JSON.stringify(v); } catch { return String(v); }
 };
+
+const hasInvalidHpcsaChange = (change: Change) =>
+  change.field_name === "license_number" && !isValidHpcsaNumber(fmt(change.new_value));
 
 const statusBadge = (s: ChangeStatus) => {
   switch (s) {
@@ -94,6 +98,10 @@ const AdminDoctorProfileReviews = () => {
   useEffect(() => { load(); }, []);
 
   const approve = async (c: Change) => {
+    if (hasInvalidHpcsaChange(c)) {
+      toast({ variant: "destructive", title: "Invalid HPCSA format", description: HPCSA_FORMAT_MESSAGE });
+      return;
+    }
     setBusyId(c.id);
     const { error } = await supabase.rpc("approve_profile_change" as any, { _change_id: c.id });
     if (error) {
@@ -192,6 +200,9 @@ const AdminDoctorProfileReviews = () => {
                   <div><span className="text-muted-foreground">Old:</span> {fmt(c.old_value)}</div>
                   <div><span className="text-muted-foreground">New:</span> {fmt(c.new_value)}</div>
                 </div>
+                {hasInvalidHpcsaChange(c) && (
+                  <p className="text-sm font-medium text-destructive">Invalid HPCSA format. {HPCSA_FORMAT_MESSAGE}</p>
+                )}
                 {c.rejection_reason && (
                   <p className="text-sm text-destructive">Rejection reason: {c.rejection_reason}</p>
                 )}
@@ -207,7 +218,7 @@ const AdminDoctorProfileReviews = () => {
               </div>
               {showActions && (
                 <div className="flex flex-wrap gap-2">
-                  <Button size="sm" onClick={() => approve(c)} disabled={busyId === c.id} className="gap-1">
+                  <Button size="sm" onClick={() => approve(c)} disabled={busyId === c.id || hasInvalidHpcsaChange(c)} title={hasInvalidHpcsaChange(c) ? HPCSA_FORMAT_MESSAGE : "Approve profile change"} className="gap-1">
                     {busyId === c.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Approve
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => { setRequestingInfo(c); setInfoMessage(""); }} disabled={busyId === c.id} className="gap-1">

@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Loader2, Check, X, Building2, MapPin, Phone, Mail, ShieldCheck, ShieldX, Eye, Landmark } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { functionErrorMessage } from "@/lib/functionError";
+import { HPCSA_FORMAT_MESSAGE, isValidHpcsaNumber } from "@/lib/hpcsa";
 
 type PracticeStatus = "pending_admin_approval" | "approved" | "rejected";
 
@@ -138,6 +139,10 @@ const AdminPractices = () => {
   useEffect(() => { fetchPractices(); }, []);
 
   const handleApprove = async (practice: Practice) => {
+    if (!isValidHpcsaNumber(practice.owner_hpcsa_number)) {
+      toast({ variant: "destructive", title: "Invalid HPCSA format", description: HPCSA_FORMAT_MESSAGE });
+      return;
+    }
     setProcessing(practice.id);
     const { error } = await supabase.rpc("admin_review_practice", {
       _practice_id: practice.id,
@@ -220,7 +225,7 @@ const AdminPractices = () => {
             </Button>
             {practice.status === "pending_admin_approval" && (
               <>
-                <Button size="sm" onClick={() => handleApprove(practice)} disabled={processing === practice.id}>
+                <Button size="sm" onClick={() => handleApprove(practice)} disabled={processing === practice.id || !isValidHpcsaNumber(practice.owner_hpcsa_number)} title={!isValidHpcsaNumber(practice.owner_hpcsa_number) ? HPCSA_FORMAT_MESSAGE : "Approve practice"}>
                   {processing === practice.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5 mr-1" />}
                   Approve
                 </Button>
@@ -241,6 +246,9 @@ const AdminPractices = () => {
           <div>
             <span className="text-muted-foreground block text-xs uppercase tracking-wide">Owner / HPCSA</span>
             {formatDoctorName(undefined, practice.owner_doctor_name)} — {practice.owner_hpcsa_number || "—"}
+            {!isValidHpcsaNumber(practice.owner_hpcsa_number) && (
+              <p className="mt-1 text-xs font-medium text-destructive">Invalid HPCSA format. {HPCSA_FORMAT_MESSAGE}</p>
+            )}
           </div>
           <div>
             <span className="text-muted-foreground block text-xs uppercase tracking-wide">Payout</span>
@@ -333,6 +341,9 @@ const AdminPractices = () => {
               <div>
                 <Label className="text-muted-foreground text-xs uppercase">HPCSA Number</Label>
                 <p>{selected?.owner_hpcsa_number || "—"}</p>
+                {selected && !isValidHpcsaNumber(selected.owner_hpcsa_number) && (
+                  <p className="mt-1 text-xs font-medium text-destructive">Invalid HPCSA format. {HPCSA_FORMAT_MESSAGE}</p>
+                )}
               </div>
               <div>
                 <Label className="text-muted-foreground text-xs uppercase">Email</Label>
@@ -433,7 +444,7 @@ const AdminPractices = () => {
                 <Button variant="outline" onClick={() => openReject(selected)} disabled={processing === selected?.id}>
                   Reject
                 </Button>
-                <Button onClick={() => handleApprove(selected)} disabled={processing === selected?.id}>
+                <Button onClick={() => handleApprove(selected)} disabled={processing === selected?.id || !isValidHpcsaNumber(selected.owner_hpcsa_number)} title={!isValidHpcsaNumber(selected.owner_hpcsa_number) ? HPCSA_FORMAT_MESSAGE : "Approve practice"}>
                   {processing === selected?.id ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Check className="h-4 w-4 mr-1" />}
                   Approve Practice
                 </Button>

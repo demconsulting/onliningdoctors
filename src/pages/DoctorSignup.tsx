@@ -15,6 +15,7 @@ import Navbar from "@/components/layout/Navbar";
 import GoogleAuthButton from "@/components/auth/GoogleAuthButton";
 import { getCountries } from "@/data/locations";
 import { checkDoctorIdentity, DUPLICATE_IDENTITY_MESSAGE } from "@/lib/doctorIdentity";
+import { HPCSA_FORMAT_MESSAGE, isValidHpcsaNumber, normalizeHpcsaNumber } from "@/lib/hpcsa";
 
 const DoctorSignup = () => {
   const [fullName, setFullName] = useState("");
@@ -35,12 +36,17 @@ const DoctorSignup = () => {
       toast({ variant: "destructive", title: "HPCSA Registration Number is required" });
       return;
     }
+    const normalizedLicenseNumber = normalizeHpcsaNumber(licenseNumber);
+    if (!isValidHpcsaNumber(normalizedLicenseNumber)) {
+      toast({ variant: "destructive", title: "Invalid HPCSA format", description: HPCSA_FORMAT_MESSAGE });
+      return;
+    }
     if (!country) {
       toast({ variant: "destructive", title: "Country of operation is required" });
       return;
     }
     setLoading(true);
-    const identity = await checkDoctorIdentity(email, licenseNumber, null);
+    const identity = await checkDoctorIdentity(email, normalizedLicenseNumber, null);
     if (identity.emailTaken || identity.hpcsaTaken) {
       setIdentityError({ email: identity.emailTaken, hpcsa: identity.hpcsaTaken });
       setLoading(false);
@@ -55,7 +61,7 @@ const DoctorSignup = () => {
         data: {
           full_name: normalizeDoctorName(title, fullName).full_name,
           signup_as_doctor: "true",
-          license_number: licenseNumber,
+          license_number: normalizedLicenseNumber,
           title: normalizeDoctorName(title, fullName).title,
           country,
         },
@@ -109,8 +115,10 @@ const DoctorSignup = () => {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="license">HPCSA Registration Number</Label>
-                <Input id="license" placeholder="e.g. MP-0612345" value={licenseNumber} onChange={(e) => setLicenseNumber(e.target.value)} required />
-                <p className="text-xs text-muted-foreground">Verified with the Health Professions Council of South Africa (HPCSA). Required for all doctors.</p>
+                <Input id="license" placeholder="e.g. MP0877751" value={licenseNumber} onChange={(e) => setLicenseNumber(normalizeHpcsaNumber(e.target.value))} required />
+                <p className={`text-xs ${licenseNumber && !isValidHpcsaNumber(licenseNumber) ? "font-medium text-destructive" : "text-muted-foreground"}`}>
+                  {licenseNumber && !isValidHpcsaNumber(licenseNumber) ? `Invalid HPCSA format. ${HPCSA_FORMAT_MESSAGE}` : `Verified with the Health Professions Council of South Africa (HPCSA). ${HPCSA_FORMAT_MESSAGE}`}
+                </p>
                 {identityError?.hpcsa && (
                   <p className="text-xs font-medium text-destructive">{DUPLICATE_IDENTITY_MESSAGE}</p>
                 )}

@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, ShieldCheck, ShieldX, ShieldBan, MapPin, FileText, Eye, Check, X, Mail } from "lucide-react";
+import { Loader2, ShieldCheck, ShieldX, ShieldBan, MapPin, FileText, Eye, Check, X, Mail, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import DocumentViewerModal from "@/components/admin/DocumentViewerModal";
 import { Switch } from "@/components/ui/switch";
@@ -19,7 +19,16 @@ import AdminAvatarEditor from "@/components/admin/AdminAvatarEditor";
 import { bookingOptionsFromRpc, type BookingOptions } from "@/lib/bookingOptions";
 import DoctorBookingStatusBadge from "@/components/admin/DoctorBookingStatusBadge";
 import { functionErrorMessage } from "@/lib/functionError";
+import { HPCSA_FORMAT_MESSAGE, isValidHpcsaNumber } from "@/lib/hpcsa";
 
+
+interface PracticeHpcsaRow {
+  id: string;
+  practice_name: string | null;
+  name: string | null;
+  owner_hpcsa_number: string | null;
+  status: string;
+}
 
 interface DoctorRow {
   id: string;
@@ -63,6 +72,7 @@ const AdminDoctorVerification = () => {
   const [suspendReason, setSuspendReason] = useState("");
   const [viewer, setViewer] = useState<{ path: string; title: string } | null>(null);
   const [practiceNames, setPracticeNames] = useState<Record<string, string>>({});
+  const [practiceHpcsaRows, setPracticeHpcsaRows] = useState<PracticeHpcsaRow[]>([]);
   const { toast } = useToast();
   const { slots: foundingSlots, refresh: refreshFoundingSlots } = useFoundingDoctorSlots();
 
@@ -76,6 +86,13 @@ const AdminDoctorVerification = () => {
       .from("doctors")
       .select("id, profile_id, license_number, license_document_path, id_document_path, title, consultation_fee, welcome_email_sent_at, is_verified, is_available, is_suspended, is_founding_doctor, suspension_reason, accepted_payment_method, practice_type, practice_id, practice_approval_status, bhf_number, paystack_subaccount_code, is_payout_verified, created_at, profile:profiles!doctors_profile_id_fkey(full_name, country, phone, avatar_url)")
       .order("created_at", { ascending: false });
+
+    const { data: practiceData, error: practiceError } = await supabase
+      .from("practices")
+      .select("id, practice_name, name, owner_hpcsa_number, status")
+      .order("created_at", { ascending: false });
+    if (practiceError) console.error("Failed to load practice HPCSA numbers", practiceError);
+    setPracticeHpcsaRows((practiceData ?? []) as PracticeHpcsaRow[]);
 
     if (error) console.error(error);
     const rows = (data ?? []) as unknown as DoctorRow[];
@@ -121,6 +138,10 @@ const AdminDoctorVerification = () => {
   useEffect(() => { fetchDoctors(); }, []);
 
   const handleVerify = async (doctorId: string, profileId: string, verify: boolean) => {
+    if (verify && !isValidHpcsaNumber(doctors.find(doctor => doctor.id === doctorId)?.license_number)) {
+      toast({ variant: "destructive", title: "Invalid HPCSA format", description: HPCSA_FORMAT_MESSAGE });
+      return;
+    }
     setUpdating(doctorId);
     const { error } = await supabase
       .from("doctors")
@@ -276,6 +297,8 @@ const AdminDoctorVerification = () => {
   const pending = doctors.filter(d => !d.is_verified && !d.is_suspended);
   const verified = doctors.filter(d => d.is_verified && !d.is_suspended);
   const suspended = doctors.filter(d => d.is_suspended);
+  const invalidDoctors = doctors.filter(d => d.license_number && !isValidHpcsaNumber(d.license_number));
+  const invalidPractices = practiceHpcsaRows.filter(p => p.owner_hpcsa_number && !isValidHpcsaNumber(p.owner_hpcsa_number));
 
   const renderDoctorRow = (d: DoctorRow, actions: React.ReactNode) => (
     <tr key={d.id} className="text-foreground">
@@ -333,6 +356,11 @@ const AdminDoctorVerification = () => {
             <Badge variant="destructive" className="text-xs">Missing</Badge>
           )}
         </div>
+        {d.license_number && !isValidHpcsaNumber(d.license_number) && (
+          <p className="mt-1 flex items-center gap-1 text-xs font-medium text-destructive">
+            <AlertTriangle className="h-3 w-3" /> Invalid HPCSA format
+          </p>
+        )}
       </td>
       <td className="py-3 pr-4">
         {d.id_document_path ? (
@@ -399,6 +427,56 @@ const AdminDoctorVerification = () => {
 
   return (
     <div className="space-y-6">
+      {(invalidDoctors.length > 0 || invalidPractices.length > 0) && (
+        <Card className="border-destructive/30 bg-destructive/5">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 font-display text-destructive">
+              <AlertTriangle className="h-5 w-5" />
+              HPCSA follow-up ({invalidDoctors.length + invalidPractices.length})
+            </CardTitle>
+            <p className="text-sm text-muted-foreground">
+              These saved numbers fail the required format. {HPCSA_FORMAT_MESSAGE} Existing records have not been rewritten.
+            </p>
+          </CardHeader>
+          <CardContent className="grid gap-4 md:grid-cols-2">
+            {invalidDoctors.length > 0 && (
+              <div>
+                <h3 className="mb-2 text-sm font-semibold">Doctors</h3>
+                <ul className="space-y-2">
+                  {invalidDoctors.map(d => (
+                    <li key={`invalid-doctor-${d.id}`} className="rounded-md border border-destructive/20 bg-background p-3 text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-medium">{formatDoctorName(d.title, d.profile?.full_name)}</span>
+                        <Badge variant={d.is_verified ? "destructive" : "outline"}>{d.is_verified ? "Approved" : "Not approved"}</Badge>
+                      </div>
+                      <p className="mt-1 font-mono text-xs">{d.license_number}</p>
+                      <p className="mt-1 text-xs font-medium text-destructive">Invalid HPCSA format</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {invalidPractices.length > 0 && (
+              <div>
+                <h3 className="mb-2 text-sm font-semibold">Practices</h3>
+                <ul className="space-y-2">
+                  {invalidPractices.map(p => (
+                    <li key={`invalid-practice-${p.id}`} className="rounded-md border border-destructive/20 bg-background p-3 text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-medium">{p.practice_name || p.name || "Unnamed practice"}</span>
+                        <Badge variant={p.status === "approved" ? "destructive" : "outline"}>{p.status.replace(/_/g, " ")}</Badge>
+                      </div>
+                      <p className="mt-1 font-mono text-xs">{p.owner_hpcsa_number}</p>
+                      <p className="mt-1 text-xs font-medium text-destructive">Invalid HPCSA format</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       {/* Onboarding Progress for Unverified Doctors */}
       {pending.length > 0 && (
         <Card>
@@ -482,13 +560,14 @@ const AdminDoctorVerification = () => {
                     if (!d.license_number) missing.push("license #");
                     if (!d.license_document_path) missing.push("HPCSA document");
                     if (!d.id_document_path) missing.push("ID copy");
-                    const blocked = missing.length > 0;
+                    const invalidHpcsa = !!d.license_number && !isValidHpcsaNumber(d.license_number);
+                    const blocked = missing.length > 0 || invalidHpcsa;
                     return renderDoctorRow(d, (
                       <Button
                         size="sm"
                         onClick={() => handleVerify(d.id, d.profile_id, true)}
                         disabled={updating === d.id || blocked}
-                        title={blocked ? `Missing: ${missing.join(", ")}` : "Approve doctor"}
+                        title={invalidHpcsa ? `Invalid HPCSA format. ${HPCSA_FORMAT_MESSAGE}` : blocked ? `Missing: ${missing.join(", ")}` : "Approve doctor"}
                       >
                         {updating === d.id ? <Loader2 className="h-3 w-3 animate-spin" /> : "Approve"}
                       </Button>

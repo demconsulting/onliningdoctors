@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { FileSignature, Loader2, Save, Upload, Eye } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { User } from "@supabase/supabase-js";
+import { HPCSA_FORMAT_MESSAGE, isValidHpcsaNumber, normalizeHpcsaNumber } from "@/lib/hpcsa";
 
 interface Props { user: User }
 
@@ -30,6 +31,7 @@ const PrescriptionSettings = ({ user }: Props) => {
   });
   const [fullName, setFullName] = useState("");
   const [title, setTitle] = useState("");
+  const [originalLicenseNumber, setOriginalLicenseNumber] = useState("");
   const [logoSigned, setLogoSigned] = useState("");
   const [sigSigned, setSigSigned] = useState("");
   const [uploadingLogo, setUploadingLogo] = useState(false);
@@ -68,6 +70,7 @@ const PrescriptionSettings = ({ user }: Props) => {
       });
       setTitle(d.title || "Dr.");
       setFullName(prof.data?.full_name || "");
+      setOriginalLicenseNumber(d.license_number || "");
       await refreshSigned(d.practice_logo_url || "", d.practice_signature_url || "");
       setLoading(false);
     };
@@ -108,11 +111,43 @@ const PrescriptionSettings = ({ user }: Props) => {
 
 
   const save = async () => {
+    const normalizedHpcsa = normalizeHpcsaNumber(data.license_number);
+    if (!isValidHpcsaNumber(normalizedHpcsa)) {
+      toast({ variant: "destructive", title: "Invalid HPCSA format", description: HPCSA_FORMAT_MESSAGE });
+      return;
+    }
+
     setSaving(true);
-    const { error } = await supabase.from("doctors").update(data as any).eq("profile_id", user.id);
+    const { license_number: _licenseNumber, ...settings } = data;
+    const { error } = await supabase.from("doctors").update(settings as any).eq("profile_id", user.id);
+    let reviewError: any = null;
+    const hpcsaChanged = normalizedHpcsa !== originalLicenseNumber;
+    if (!error && hpcsaChanged) {
+      await supabase.from("doctor_profile_changes" as any)
+        .delete()
+        .eq("doctor_id", user.id)
+        .eq("field_name", "license_number")
+        .eq("status", "pending");
+      const { error: changeError } = await supabase.from("doctor_profile_changes" as any).insert({
+        doctor_id: user.id,
+        field_name: "license_number",
+        old_value: originalLicenseNumber || null,
+        new_value: normalizedHpcsa,
+      });
+      reviewError = changeError;
+    }
     setSaving(false);
-    if (error) toast({ variant: "destructive", title: "Save failed", description: error.message });
-    else toast({ title: "Prescription settings saved" });
+    if (error || reviewError) {
+      toast({ variant: "destructive", title: "Save failed", description: (error || reviewError)?.message });
+      return;
+    }
+    if (hpcsaChanged) {
+      void supabase.functions.invoke("notify-admins-profile-change", { body: { changedFields: ["license_number"] } });
+      toast({ title: "Prescription settings saved", description: "Your HPCSA number change was submitted for admin review." });
+    } else {
+      setData(previous => ({ ...previous, license_number: normalizedHpcsa }));
+      toast({ title: "Prescription settings saved" });
+    }
   };
 
   if (loading) return null;
@@ -168,7 +203,10 @@ const PrescriptionSettings = ({ user }: Props) => {
           </div>
           <div className="space-y-2">
             <Label>HPCSA Registration Number</Label>
-            <Input value={data.license_number} onChange={e => setData({ ...data, license_number: e.target.value })} placeholder="e.g. MP-0612345" />
+            <Input value={data.license_number} onChange={e => setData({ ...data, license_number: normalizeHpcsaNumber(e.target.value) })} placeholder="e.g. MP0877751" />
+            <p className={`text-xs ${data.license_number && !isValidHpcsaNumber(data.license_number) ? "font-medium text-destructive" : "text-muted-foreground"}`}>
+              {data.license_number && !isValidHpcsaNumber(data.license_number) ? `Invalid HPCSA format. ${HPCSA_FORMAT_MESSAGE}` : `Changes require admin review. ${HPCSA_FORMAT_MESSAGE}`}
+            </p>
           </div>
           <div className="space-y-2">
             <Label>Practice Telephone</Label>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { practiceRegistrationSchema, practiceRegistrationDetails } from "@/lib/practiceRegistration";
+import { HPCSA_FORMAT_MESSAGE, isValidHpcsaNumber, normalizeHpcsaNumber } from "@/lib/hpcsa";
 import { supabase } from "@/integrations/supabase/client";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
@@ -170,9 +171,15 @@ const PracticeSetup = () => {
                     id={k}
                     type={k === "email" ? "email" : "text"}
                     value={form[k]}
-                    onChange={(e) => setForm({ ...form, [k]: e.target.value })}
+                    onChange={(e) => setForm({ ...form, [k]: k === "owner_hpcsa_number" ? normalizeHpcsaNumber(e.target.value) : e.target.value })}
+                    placeholder={k === "owner_hpcsa_number" ? "e.g. MP0877751" : undefined}
                     required={k !== "bhf_number"}
                   />
+                  {k === "owner_hpcsa_number" && (
+                    <p className={`text-xs ${form[k] && !isValidHpcsaNumber(form[k]) ? "font-medium text-destructive" : "text-muted-foreground"}`}>
+                      {form[k] && !isValidHpcsaNumber(form[k]) ? `Invalid HPCSA format. ${HPCSA_FORMAT_MESSAGE}` : HPCSA_FORMAT_MESSAGE}
+                    </p>
+                  )}
                 </div>
               ))}
               <div className="space-y-2 sm:col-span-2">

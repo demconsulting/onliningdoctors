@@ -19,6 +19,7 @@ import { useNavigate } from "react-router-dom";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import PrescriptionSettings from "@/components/doctor/PrescriptionSettings";
 import { PROFILE_COLUMNS } from "@/lib/profileColumns";
+import { HPCSA_FORMAT_MESSAGE, isValidHpcsaNumber, normalizeHpcsaNumber } from "@/lib/hpcsa";
 
 interface DoctorProfileProps {
   user: User;
@@ -207,16 +208,22 @@ const DoctorProfile = ({ user }: DoctorProfileProps) => {
       return;
     }
 
+    const normalizedHpcsa = normalizeHpcsaNumber(doctor.license_number);
+    if (!isValidHpcsaNumber(normalizedHpcsa)) {
+      toast({ variant: "destructive", title: "Invalid HPCSA format", description: HPCSA_FORMAT_MESSAGE });
+      return;
+    }
+
     const normalizedName = normalizeDoctorName(doctor.title, profile.full_name);
     setProfile(previous => ({ ...previous, full_name: normalizedName.full_name }));
-    setDoctor(previous => ({ ...previous, title: normalizedName.title }));
+    setDoctor(previous => ({ ...previous, title: normalizedName.title, license_number: normalizedHpcsa }));
     setSaving(true);
 
     // Build review-field changes (only when changed vs original)
     const reviewChanges: Array<{ field: string; oldV: any; newV: any }> = [];
     const newReviewSnapshot: Record<string, any> = {
       full_name: normalizedName.full_name,
-      license_number: doctor.license_number || "",
+      license_number: normalizedHpcsa,
       specialty_id: doctor.specialty_id || "",
       education: doctor.education || "",
     };
@@ -345,11 +352,13 @@ const DoctorProfile = ({ user }: DoctorProfileProps) => {
               <Label>HPCSA Registration Number</Label>
               <Input
                 value={doctor.license_number}
-                onChange={(e) => setDoctor({ ...doctor, license_number: e.target.value })}
-                placeholder="e.g. MP-0612345"
+                onChange={(e) => setDoctor({ ...doctor, license_number: normalizeHpcsaNumber(e.target.value) })}
+                placeholder="e.g. MP0877751"
               />
-              <p className="text-xs text-muted-foreground">
-                This number is verified with the Health Professions Council of South Africa (HPCSA).
+              <p className={`text-xs ${doctor.license_number && !isValidHpcsaNumber(doctor.license_number) ? "font-medium text-destructive" : "text-muted-foreground"}`}>
+                {doctor.license_number && !isValidHpcsaNumber(doctor.license_number)
+                  ? `Invalid HPCSA format. ${HPCSA_FORMAT_MESSAGE}`
+                  : `Verified with the Health Professions Council of South Africa (HPCSA). ${HPCSA_FORMAT_MESSAGE}`}
               </p>
             </div>
           </div>

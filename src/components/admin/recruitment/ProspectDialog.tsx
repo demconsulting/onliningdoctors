@@ -15,6 +15,7 @@ import { Loader2, Mail, MessageCircle, Phone, Calendar, StickyNote, Send, Plus, 
 import { format } from "date-fns";
 import { PIPELINE_STAGES, TEMPLATES, stageLabel, stripHtml } from "./templates";
 import { RECRUITMENT_SOURCES } from "../founding/constants";
+import { HPCSA_FORMAT_MESSAGE, isValidHpcsaNumber, normalizeHpcsaNumber } from "@/lib/hpcsa";
 
 
 interface Props {
@@ -107,8 +108,13 @@ const ProspectDialog = ({ open, onOpenChange, prospect, onSaved }: Props) => {
     if (!form.first_name || !form.last_name) {
       toast({ title: "Name required", variant: "destructive" }); return;
     }
+    const normalizedHpcsa = normalizeHpcsaNumber(form.hpcsa_number);
+    if (normalizedHpcsa && !isValidHpcsaNumber(normalizedHpcsa)) {
+      toast({ title: "Invalid HPCSA format", description: HPCSA_FORMAT_MESSAGE, variant: "destructive" });
+      return;
+    }
     setSaving(true);
-    const payload: any = { ...form };
+    const payload: any = { ...form, hpcsa_number: normalizedHpcsa || null };
     if (!payload.next_follow_up_date) payload.next_follow_up_date = null;
     if (!payload.assigned_recruiter) payload.assigned_recruiter = null;
     if (!payload.business_developer) payload.business_developer = null;
@@ -229,7 +235,10 @@ const ProspectDialog = ({ open, onOpenChange, prospect, onSaved }: Props) => {
               <Field label="Specialty"><Input value={form.specialty || ""} onChange={(e) => setForm({ ...form, specialty: e.target.value })} /></Field>
               <Field label="First name *"><Input value={form.first_name} onChange={(e) => setForm({ ...form, first_name: e.target.value })} /></Field>
               <Field label="Last name *"><Input value={form.last_name} onChange={(e) => setForm({ ...form, last_name: e.target.value })} /></Field>
-              <Field label="HPCSA number"><Input value={form.hpcsa_number || ""} onChange={(e) => setForm({ ...form, hpcsa_number: e.target.value })} /></Field>
+              <Field label="HPCSA number">
+                <Input placeholder="e.g. MP0877751" value={form.hpcsa_number || ""} onChange={(e) => setForm({ ...form, hpcsa_number: normalizeHpcsaNumber(e.target.value) })} />
+                {form.hpcsa_number && !isValidHpcsaNumber(form.hpcsa_number) && <p className="text-xs font-medium text-destructive">Invalid HPCSA format. {HPCSA_FORMAT_MESSAGE}</p>}
+              </Field>
               <Field label="Practice name"><Input value={form.practice_name || ""} onChange={(e) => setForm({ ...form, practice_name: e.target.value })} /></Field>
               <Field label="Province"><Input value={form.province || ""} onChange={(e) => setForm({ ...form, province: e.target.value })} /></Field>
               <Field label="City"><Input value={form.city || ""} onChange={(e) => setForm({ ...form, city: e.target.value })} /></Field>

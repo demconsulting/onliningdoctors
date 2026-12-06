@@ -17,6 +17,7 @@ import { Loader2, Users, Plus, Trash2, ShieldOff, ShieldCheck, Stethoscope, Cale
 import { toast } from "sonner";
 import { usePractice, type PracticeRole, type PracticeMember } from "@/hooks/usePractice";
 import type { User } from "@supabase/supabase-js";
+import { HPCSA_FORMAT_MESSAGE, isValidHpcsaNumber, normalizeHpcsaNumber } from "@/lib/hpcsa";
 
 const ROLES: { value: PracticeRole; label: string }[] = [
   { value: "doctor", label: "Doctor" },
@@ -30,7 +31,11 @@ const memberSchema = z.object({
   email: z.string().trim().email().max(255),
   phone: z.string().trim().min(3).max(50).optional().or(z.literal("")),
   role: z.enum(["doctor", "nurse", "receptionist", "practice_admin"]),
-  hpcsa_number: z.string().trim().max(50).optional().or(z.literal("")),
+  hpcsa_number: z.string()
+    .transform(normalizeHpcsaNumber)
+    .refine(value => value === "" || isValidHpcsaNumber(value), { message: HPCSA_FORMAT_MESSAGE })
+    .optional()
+    .or(z.literal("")),
 });
 
 type Counts = { doctors: number; staff: number; appointments: number; activePatients: number };
@@ -219,7 +224,13 @@ const PracticeTeam = () => {
                       </Select>
                     </div>
                     {form.role === "doctor" && (
-                      <div className="space-y-2"><Label>HPCSA number</Label><Input value={form.hpcsa_number} onChange={(e) => setForm({ ...form, hpcsa_number: e.target.value })} required /></div>
+                      <div className="space-y-2">
+                        <Label>HPCSA number</Label>
+                        <Input placeholder="e.g. MP0877751" value={form.hpcsa_number} onChange={(e) => setForm({ ...form, hpcsa_number: normalizeHpcsaNumber(e.target.value) })} required />
+                        <p className={`text-xs ${form.hpcsa_number && !isValidHpcsaNumber(form.hpcsa_number) ? "font-medium text-destructive" : "text-muted-foreground"}`}>
+                          {form.hpcsa_number && !isValidHpcsaNumber(form.hpcsa_number) ? `Invalid HPCSA format. ${HPCSA_FORMAT_MESSAGE}` : HPCSA_FORMAT_MESSAGE}
+                        </p>
+                      </div>
                     )}
                     <DialogFooter>
                       <Button type="submit" disabled={submitting}>
