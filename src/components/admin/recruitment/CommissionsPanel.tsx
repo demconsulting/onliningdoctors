@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { formatCurrency } from "@/lib/currency";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -102,7 +103,7 @@ const CommissionsPanel = ({ prospects }: Props) => {
                   <TableCell className="font-medium">{nameOf(r.prospect_id)}</TableCell>
                   <TableCell>{money(Number(r.amount))}</TableCell>
                   <TableCell><Badge variant={r.status === "paid" ? "default" : "outline"}>{r.status}</Badge></TableCell>
-                  <TableCell>{r.payment_date ? format(new Date(r.payment_date), "PP") : "—"}</TableCell>
+                  <TableCell>{r.payment_date ? formatAppTime(new Date(r.payment_date), "PP") : "—"}</TableCell>
                   <TableCell>{r.payment_reference || "—"}</TableCell>
                   <TableCell>
                     <Select value={r.status} onValueChange={(v) => setStatus(r.id, v)}>

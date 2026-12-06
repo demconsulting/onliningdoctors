@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -282,8 +283,8 @@ const DocumentUpload = ({ user }: DocumentUploadProps) => {
                         )}
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        {formatSize(doc.file_size || 0)} · {format(new Date(doc.created_at), "MMM d, yyyy")}
-                        {(doc as any).expiry_date ? ` · expires ${format(new Date((doc as any).expiry_date), "MMM d, yyyy")}` : ""}
+                        {formatSize(doc.file_size || 0)} · {formatAppTime(new Date(doc.created_at), "MMM d, yyyy")}
+                        {(doc as any).expiry_date ? ` · expires ${formatAppTime(new Date((doc as any).expiry_date), "MMM d, yyyy")}` : ""}
                       </p>
                     </div>
                   </div>

@@ -1,3 +1,4 @@
+import { formatAppDateTime } from "@/lib/datetime";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -74,7 +75,7 @@ const PracticePatientDetail = ({ patient, onOpenChange }: Props) => {
               <ul className="mt-2 space-y-2">
                 {appts.map((a) => (
                   <li key={a.id} className="rounded border border-border p-2">
-                    <div className="flex justify-between"><span>{new Date(a.scheduled_at).toLocaleString()}</span><Badge variant="outline">{a.status}</Badge></div>
+                    <div className="flex justify-between"><span>{formatAppDateTime(a.scheduled_at)}</span><Badge variant="outline">{a.status}</Badge></div>
                     {a.reason && <p className="mt-1 text-xs text-muted-foreground">{a.reason}</p>}
                   </li>
                 ))}

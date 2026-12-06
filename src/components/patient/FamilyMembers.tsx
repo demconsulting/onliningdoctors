@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -314,7 +315,7 @@ const FamilyMembers = ({ user }: FamilyMembersProps) => {
             </div>
             <div className="space-y-1.5">
               <Label>Date of birth *</Label>
-              <Input type="date" value={form.date_of_birth} onChange={(e) => setForm({ ...form, date_of_birth: e.target.value })} max={format(new Date(), "yyyy-MM-dd")} />
+              <Input type="date" value={form.date_of_birth} onChange={(e) => setForm({ ...form, date_of_birth: e.target.value })} max={formatAppTime(new Date(), "yyyy-MM-dd")} />
               {computedAge !== null && (
                 <p className="text-xs text-muted-foreground">{computedAge} years old • {willBeMinor ? "Minor (guardian managed)" : "Adult"}</p>
               )}

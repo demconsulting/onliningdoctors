@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -184,13 +185,13 @@ const DoctorOverview = ({ user, doctorCountry, onNavigateTab }: Props) => {
           icon={<Calendar className="h-5 w-5" />}
           label="Today's Appointments"
           value={today.length.toString()}
-          hint={today[0] ? `Next at ${format(new Date(today[0].scheduled_at), "h:mm a")}` : "Nothing today"}
+          hint={today[0] ? `Next at ${formatAppTime(new Date(today[0].scheduled_at), "h:mm a")}` : "Nothing today"}
         />
         <StatCard
           icon={<Clock className="h-5 w-5" />}
           label="Upcoming (7 days)"
           value={upcoming7.length.toString()}
-          hint={nextAppt ? format(new Date(nextAppt.scheduled_at), "EEE, MMM d") : "Calendar clear"}
+          hint={nextAppt ? formatAppTime(new Date(nextAppt.scheduled_at), "EEE, MMM d") : "Calendar clear"}
         />
         <StatCard
           icon={<TrendingUp className="h-5 w-5" />}

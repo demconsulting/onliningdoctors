@@ -1,3 +1,4 @@
+import { formatAppDate, formatAppDateTime } from "@/lib/datetime";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -199,8 +200,8 @@ const AdminDoctorProfileReviews = () => {
                   </p>
                 )}
                 <p className="text-xs text-muted-foreground">
-                  Submitted {new Date(c.created_at).toLocaleString()}
-                  {c.reviewed_at && ` · Reviewed ${new Date(c.reviewed_at).toLocaleString()}`}
+                  Submitted {formatAppDateTime(c.created_at)}
+                  {c.reviewed_at && ` · Reviewed ${formatAppDateTime(c.reviewed_at)}`}
                 </p>
               </div>
               {showActions && (
@@ -263,7 +264,7 @@ const AdminDoctorProfileReviews = () => {
                           {changes.map(c => FIELD_LABELS[c.field_name] || c.field_name.replace(/_/g, " ")).join(", ")}
                         </td>
                         <td className="py-2 pr-3 text-muted-foreground">
-                          {new Date(oldest.created_at).toLocaleDateString()}
+                          {formatAppDate(oldest.created_at)}
                         </td>
                       </tr>
                     );

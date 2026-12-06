@@ -1,3 +1,4 @@
+import { formatAppDate, formatAppDateTime } from "@/lib/datetime";
 import { formatCurrency } from "@/lib/currency";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -211,7 +212,7 @@ const PendingApprovals = () => {
                 <TableRow key={r.id}>
                   <TableCell className="max-w-[200px] truncate">{r.referred_email || "—"}</TableCell>
                   <TableCell className="capitalize">{r.referred_type}</TableCell>
-                  <TableCell>{r.first_consultation_date ? new Date(r.first_consultation_date).toLocaleDateString() : "—"}</TableCell>
+                  <TableCell>{r.first_consultation_date ? formatAppDate(r.first_consultation_date) : "—"}</TableCell>
                   <TableCell className="text-right">{r.reward_amount ? fmt(Number(r.reward_amount), r.reward_currency || "ZAR") : "—"}</TableCell>
                   <TableCell className="space-x-2 text-right">
                     <Button size="sm" onClick={() => act(r.id, true)}>Approve</Button>
@@ -264,7 +265,7 @@ const FraudMonitoring = () => {
                   <TableCell><Badge variant="outline">{r.flag_type}</Badge></TableCell>
                   <TableCell><Badge variant={r.severity === "block" ? "destructive" : "secondary"}>{r.severity}</Badge></TableCell>
                   <TableCell className="max-w-[260px] truncate font-mono text-xs">{JSON.stringify(r.details)}</TableCell>
-                  <TableCell>{new Date(r.created_at).toLocaleString()}</TableCell>
+                  <TableCell>{formatAppDateTime(r.created_at)}</TableCell>
                   <TableCell className="text-right">
                     <Button size="sm" variant="outline" onClick={() => resolve(r.id)}>Resolve</Button>
                   </TableCell>
@@ -484,7 +485,7 @@ const CalculationsAudit = () => {
               <TableBody>
                 {rows.map((r) => (
                   <TableRow key={r.id}>
-                    <TableCell className="whitespace-nowrap text-xs">{new Date(r.created_at).toLocaleString()}</TableCell>
+                    <TableCell className="whitespace-nowrap text-xs">{formatAppDateTime(r.created_at)}</TableCell>
                     <TableCell><Badge variant="outline">{r.trigger_event}</Badge></TableCell>
                     <TableCell className="text-xs">{r.basis}{r.basis !== "fixed_amount" ? ` (${r.percentage}%)` : ""}</TableCell>
                     <TableCell className="text-right">{fmt(Number(r.basis_value), r.currency)}</TableCell>
@@ -541,7 +542,7 @@ const PayoutManagement = () => {
                 <TableRow key={r.id}>
                   <TableCell className="font-mono text-xs">{r.user_id}</TableCell>
                   <TableCell>{fmt(Number(r.amount), r.currency)}</TableCell>
-                  <TableCell>{new Date(r.created_at).toLocaleDateString()}</TableCell>
+                  <TableCell>{formatAppDate(r.created_at)}</TableCell>
                   <TableCell><Input value={ref[r.id] || ""} onChange={(e) => setRef((p) => ({ ...p, [r.id]: e.target.value }))} placeholder="Bank ref / transaction id" /></TableCell>
                   <TableCell className="text-right"><Button size="sm" onClick={() => pay(r.id)}>Mark Paid</Button></TableCell>
                 </TableRow>

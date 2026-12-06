@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
@@ -76,7 +77,7 @@ export default function EarlyAccessInterestList() {
                 <TableCell>{FEATURE_LABELS[r.feature_key] || r.feature_key}</TableCell>
                 <TableCell>{r.email || "—"}</TableCell>
                 <TableCell className="max-w-[300px] truncate">{r.notes || "—"}</TableCell>
-                <TableCell>{format(new Date(r.created_at), "yyyy-MM-dd")}</TableCell>
+                <TableCell>{formatAppTime(new Date(r.created_at), "yyyy-MM-dd")}</TableCell>
               </TableRow>
             ))}
             {!rows.length && <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground py-6">No early-access interest yet.</TableCell></TableRow>}

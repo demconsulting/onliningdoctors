@@ -1,3 +1,4 @@
+import { formatAppTime, toZonedWallClock, APP_TIME_ZONE_LABEL } from "@/lib/datetime";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -238,12 +239,12 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
   const hasMedicalAidTier = doctorTiers.some((t: any) => t.tier_type === "medical_aid");
 
   useEffect(() => {
-    if (availability.length && !selectedDate) setSelectedDate(startOfDay(new Date(availability[0].start_at)));
+    if (availability.length && !selectedDate) setSelectedDate(startOfDay(toZonedWallClock(availability[0].start_at)));
   }, [availability, selectedDate]);
 
   const isDateDisabled = (date: Date) => isBefore(date, startOfDay(new Date())) || !slotsOnDate(availability, date).length;
   const timeSlots = useMemo(() => selectedDate
-    ? slotsOnDate(availability, selectedDate).map(slot => format(new Date(slot.start_at), "HH:mm"))
+    ? slotsOnDate(availability, selectedDate).map(slot => formatAppTime(slot.start_at, "HH:mm"))
     : [], [availability, selectedDate]);
 
   const countries = [...new Set(doctors.map(d => d.profile?.country).filter(Boolean))].sort();
@@ -286,7 +287,7 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
     }
 
     const selectedDoc = doctors.find(d => d.profile_id === selectedDoctor);
-    const chosenSlot = slotsOnDate(availability, selectedDate).find(slot => format(new Date(slot.start_at), "HH:mm") === time);
+    const chosenSlot = slotsOnDate(availability, selectedDate).find(slot => formatAppTime(slot.start_at, "HH:mm") === time);
     if (!chosenSlot) return;
     const scheduledAt = chosenSlot.start_at;
     const slotDuration = (Date.parse(chosenSlot.end_at) - Date.parse(chosenSlot.start_at)) / 60000;
@@ -775,7 +776,7 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
                             Available slots for <span className="text-primary">{format(selectedDate, "EEE, MMM d")}</span>
                           </p>
                           <p className="text-xs text-muted-foreground">
-                            Times shown in your local timezone ({Intl.DateTimeFormat().resolvedOptions().timeZone})
+                            Times shown in {APP_TIME_ZONE_LABEL}
                           </p>
                           {timeSlots.length === 0 ? (
                             <p className="text-sm text-muted-foreground">No time slots available for this day.</p>

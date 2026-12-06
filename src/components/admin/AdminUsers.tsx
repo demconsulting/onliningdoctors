@@ -1,3 +1,4 @@
+import { formatAppDate, formatAppDateTime } from "@/lib/datetime";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -425,7 +426,7 @@ const AdminUsers = () => {
                           )}
                         </div>
                       </td>
-                      <td className="py-2 pr-4 text-muted-foreground">{new Date(p.created_at).toLocaleDateString()}</td>
+                      <td className="py-2 pr-4 text-muted-foreground">{formatAppDate(p.created_at)}</td>
                       <td className="py-2">
                         <div className="flex items-center gap-1 flex-wrap">
                           <Button variant="ghost" size="sm" title="View user details"
@@ -593,7 +594,7 @@ const AdminUsers = () => {
               <Row label="Country" value={viewTarget.country || "—"} />
               <Row label="Status" value={viewTarget.account_status || "active"} />
               <Row label="Roles" value={(viewTarget.userRoles || []).join(", ") || "—"} />
-              <Row label="Joined" value={new Date(viewTarget.created_at).toLocaleString()} />
+              <Row label="Joined" value={formatAppDateTime(viewTarget.created_at)} />
               {viewTarget.suspension_reason && <Row label="Suspension reason" value={viewTarget.suspension_reason} />}
               {(viewTarget.userRoles || []).includes("doctor") && (() => {
                 const doc = doctors.find((d: any) => d.profile_id === viewTarget.id);

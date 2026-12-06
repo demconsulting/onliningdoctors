@@ -1,3 +1,4 @@
+import { formatAppDateTime } from "@/lib/datetime";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -74,8 +75,8 @@ const DoctorProfileChanges = ({ user }: Props) => {
                   </p>
                 )}
                 <p className="text-xs text-muted-foreground">
-                  Submitted {new Date(c.created_at).toLocaleString()}
-                  {c.reviewed_at && ` · Reviewed ${new Date(c.reviewed_at).toLocaleString()}`}
+                  Submitted {formatAppDateTime(c.created_at)}
+                  {c.reviewed_at && ` · Reviewed ${formatAppDateTime(c.reviewed_at)}`}
                 </p>
               </div>
             </div>

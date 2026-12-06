@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -75,7 +76,7 @@ const PastConsultationNotes = ({ patientId, currentAppointmentId, doctorId }: Pa
             {notes.map((note, i) => (
               <div key={i} className="rounded-md border border-border bg-background p-3 text-sm">
                 <p className="text-xs font-medium text-muted-foreground mb-1">
-                  {note.scheduled_at ? format(new Date(note.scheduled_at), "MMM d, yyyy") : "Unknown date"}
+                  {note.scheduled_at ? formatAppTime(new Date(note.scheduled_at), "MMM d, yyyy") : "Unknown date"}
                 </p>
                 <p className="whitespace-pre-wrap text-foreground">{note.content}</p>
               </div>

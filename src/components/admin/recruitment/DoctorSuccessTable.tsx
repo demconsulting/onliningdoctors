@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -19,7 +20,7 @@ export default function DoctorSuccessTable() {
   }, []);
 
   if (loading) return <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>;
-  const fmt = (d: any) => (d ? format(new Date(d), "yyyy-MM-dd") : "—");
+  const fmt = (d: any) => (d ? formatAppTime(new Date(d), "yyyy-MM-dd") : "—");
 
   return (
     <div className="space-y-3">

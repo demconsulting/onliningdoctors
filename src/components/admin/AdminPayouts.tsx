@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { formatCurrency } from "@/lib/currency";
 import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -208,7 +209,7 @@ const AdminPayouts = () => {
                   filtered.map((p) => (
                     <TableRow key={p.id}>
                       <TableCell className="whitespace-nowrap text-sm">
-                        {format(new Date(p.created_at), "MMM dd, yyyy")}
+                        {formatAppTime(new Date(p.created_at), "MMM dd, yyyy")}
                       </TableCell>
                       <TableCell className="text-sm font-medium">
                         {doctors[p.doctor_id] || "—"}
@@ -223,7 +224,7 @@ const AdminPayouts = () => {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">
-                        {p.processed_at ? format(new Date(p.processed_at), "MMM dd, yyyy") : "—"}
+                        {p.processed_at ? formatAppTime(new Date(p.processed_at), "MMM dd, yyyy") : "—"}
                       </TableCell>
                       <TableCell className="text-right">
                         {p.status === "pending" ? (
@@ -280,7 +281,7 @@ const AdminPayouts = () => {
                 </div>
                 <div>
                   <p className="text-muted-foreground">Requested</p>
-                  <p className="font-medium">{format(new Date(selectedPayout.created_at), "MMM dd, yyyy")}</p>
+                  <p className="font-medium">{formatAppTime(new Date(selectedPayout.created_at), "MMM dd, yyyy")}</p>
                 </div>
                 <div>
                   <p className="text-muted-foreground">Status</p>

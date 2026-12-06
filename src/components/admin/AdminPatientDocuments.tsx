@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -105,8 +106,8 @@ const AdminPatientDocuments = () => {
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {TYPE_LABEL[doc.document_type] || doc.document_type} ·{" "}
-                      {format(new Date(doc.created_at), "MMM d, yyyy HH:mm")}
-                      {doc.expiry_date ? ` · expires ${format(new Date(doc.expiry_date), "MMM d, yyyy")}` : ""}
+                      {formatAppTime(new Date(doc.created_at), "MMM d, yyyy HH:mm")}
+                      {doc.expiry_date ? ` · expires ${formatAppTime(new Date(doc.expiry_date), "MMM d, yyyy")}` : ""}
                     </p>
                     {doc.rejection_reason && (
                       <p className="text-xs text-destructive">Reason: {doc.rejection_reason}</p>

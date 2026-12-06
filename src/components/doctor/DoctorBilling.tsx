@@ -1,3 +1,4 @@
+import { formatAppDate } from "@/lib/datetime";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -275,7 +276,7 @@ const DoctorBilling = ({ user }: DoctorBillingProps) => {
               <p className="text-xs text-muted-foreground">Pricing protection</p>
               <p className="text-base font-semibold">
                 {foundingInfo.doctor?.founding_expiry
-                  ? `Until ${new Date(foundingInfo.doctor.founding_expiry).toLocaleDateString()}`
+                  ? `Until ${formatAppDate(foundingInfo.doctor.founding_expiry)}`
                   : "Lifetime"}
               </p>
               <p className="text-xs text-muted-foreground">Future fee increases never apply.</p>

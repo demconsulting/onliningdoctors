@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
@@ -280,7 +281,7 @@ const AdminAuditLogs = () => {
               {filteredLogs.map((log) => (
                 <TableRow key={log.id}>
                   <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                    {format(new Date(log.created_at), "yyyy-MM-dd HH:mm:ss")}
+                    {formatAppTime(new Date(log.created_at), "yyyy-MM-dd HH:mm:ss")}
                   </TableCell>
                   <TableCell className="max-w-[160px]">
                     <div className="truncate text-sm font-medium">
@@ -334,7 +335,7 @@ const AdminAuditLogs = () => {
                             </div>
                             <div>
                               <span className="font-medium text-muted-foreground">Time:</span>{" "}
-                              {format(new Date(log.created_at), "PPpp")}
+                              {formatAppTime(new Date(log.created_at), "PPpp")}
                             </div>
                             <div>
                               <span className="font-medium text-muted-foreground">Record:</span>{" "}

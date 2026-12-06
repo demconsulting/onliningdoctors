@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { lazy, Suspense, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -214,11 +215,11 @@ const DoctorAppointments = ({ user }: DoctorAppointmentsProps) => {
                       <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                         <span className="flex items-center gap-1">
                           <Calendar className="h-3 w-3" />
-                          {format(new Date(apt.scheduled_at), "MMM d, yyyy")}
+                          {formatAppTime(new Date(apt.scheduled_at), "MMM d, yyyy")}
                         </span>
                         <span className="flex items-center gap-1">
                           <Clock className="h-3 w-3" />
-                          {format(new Date(apt.scheduled_at), "h:mm a")}
+                          {formatAppTime(new Date(apt.scheduled_at), "h:mm a")}
                         </span>
                         <span>{apt.duration_minutes} min</span>
                         {apt.appointment_type && (

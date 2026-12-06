@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { formatCurrency } from "@/lib/currency";
 import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -224,7 +225,7 @@ const AdminPayments = () => {
                   filtered.map((p) => (
                     <TableRow key={p.id}>
                       <TableCell className="whitespace-nowrap text-sm">
-                        {format(new Date(p.created_at), "MMM dd, yyyy HH:mm")}
+                        {formatAppTime(new Date(p.created_at), "MMM dd, yyyy HH:mm")}
                       </TableCell>
                       <TableCell className="text-sm">{patients[p.patient_id] || "—"}</TableCell>
                       <TableCell className="text-sm">{doctors[p.doctor_id] || "—"}</TableCell>

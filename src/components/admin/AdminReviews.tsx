@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -106,7 +107,7 @@ const AdminReviews = () => {
                     <Star key={s} className={`h-3.5 w-3.5 ${r.rating >= s ? "fill-warning text-warning" : "text-muted-foreground/20"}`} />
                   ))}
                 </div>
-                <span className="text-xs text-muted-foreground">{format(new Date(r.created_at), "MMM d, yyyy")}</span>
+                <span className="text-xs text-muted-foreground">{formatAppTime(new Date(r.created_at), "MMM d, yyyy")}</span>
                 <Badge variant={r.moderation_status === "pending" ? "outline" : r.moderation_status === "approved" ? "secondary" : "destructive"} className="text-[10px]">
                   {r.moderation_status === "pending" && <ShieldAlert className="h-3 w-3 mr-1" />}
                   {r.moderation_status}

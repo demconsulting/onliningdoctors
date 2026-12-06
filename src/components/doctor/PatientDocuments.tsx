@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -86,7 +87,7 @@ const PatientDocuments = ({ patientId, patientName }: PatientDocumentsProps) => 
                 )}
               </div>
               <p className="text-[10px] text-muted-foreground">
-                {formatSize(doc.file_size || 0)} · {format(new Date(doc.created_at), "MMM d, yyyy")}
+                {formatSize(doc.file_size || 0)} · {formatAppTime(new Date(doc.created_at), "MMM d, yyyy")}
               </p>
             </div>
           </div>

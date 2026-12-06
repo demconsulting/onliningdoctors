@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { recordedEarnings } from "@/lib/feeCalculator";
 import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -287,7 +288,7 @@ const DoctorEarnings = ({ user, doctorCountry }: DoctorEarningsProps) => {
                         {p.appointments?.reason || "Consultation"}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {p.paid_at ? format(new Date(p.paid_at), "MMM dd, yyyy • hh:mm a") : "—"}
+                        {p.paid_at ? formatAppTime(new Date(p.paid_at), "MMM dd, yyyy • hh:mm a") : "—"}
                       </p>
                     </div>
                     <div className="flex items-center gap-3">

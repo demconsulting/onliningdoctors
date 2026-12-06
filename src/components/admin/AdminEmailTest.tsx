@@ -1,3 +1,4 @@
+import { formatAppDateTime } from "@/lib/datetime";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -134,7 +135,7 @@ const AdminEmailTest = () => {
                 )}
                 {logs.map((row) => (
                   <TableRow key={row.id}>
-                    <TableCell className="whitespace-nowrap text-xs">{new Date(row.created_at).toLocaleString()}</TableCell>
+                    <TableCell className="whitespace-nowrap text-xs">{formatAppDateTime(row.created_at)}</TableCell>
                     <TableCell className="text-xs"><code>{row.email_type}</code></TableCell>
                     <TableCell className="text-xs">{row.recipient}</TableCell>
                     <TableCell>{statusBadge(row.status)}</TableCell>

@@ -1,3 +1,4 @@
+import { formatAppDateTime } from "@/lib/datetime";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -436,7 +437,7 @@ const AdminDoctorVerification = () => {
                         <Badge variant={d.reminders_sent ? "secondary" : "outline"}>{d.reminders_sent ?? 0}</Badge>
                       </td>
                       <td className="py-2 text-xs text-muted-foreground whitespace-nowrap">
-                        {d.last_email_at ? new Date(d.last_email_at).toLocaleString() : "—"}
+                        {d.last_email_at ? formatAppDateTime(d.last_email_at) : "—"}
                       </td>
                     </tr>
                   ))}

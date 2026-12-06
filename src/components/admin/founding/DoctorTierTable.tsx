@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { feePlanLabel } from "@/lib/feeCalculator";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -48,7 +49,7 @@ const DoctorTierTable = ({
                 <TableRow key={d.id}>
                   <TableCell><Badge variant="outline">{d.founding_sequence ?? "—"}</Badge></TableCell>
                   <TableCell className="font-medium">{profiles[d.profile_id]?.full_name || d.profile_id}</TableCell>
-                  <TableCell>{d.founding_doctor_since ? format(new Date(d.founding_doctor_since), "PP") : "—"}</TableCell>
+                  <TableCell>{d.founding_doctor_since ? formatAppTime(new Date(d.founding_doctor_since), "PP") : "—"}</TableCell>
                   <TableCell>
                     <Select value={d.recruitment_source || ""} onValueChange={(v) => onChangeSource(d.profile_id, v)}>
                       <SelectTrigger className="w-48"><SelectValue placeholder="Select source" /></SelectTrigger>

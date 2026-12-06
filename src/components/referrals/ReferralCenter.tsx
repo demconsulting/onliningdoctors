@@ -1,3 +1,4 @@
+import { formatAppDate } from "@/lib/datetime";
 import { formatCurrency } from "@/lib/currency";
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
@@ -193,8 +194,8 @@ const ReferralCenter = ({ user }: { user: SupaUser }) => {
                       <TableRow key={r.id}>
                         <TableCell className="max-w-[180px] truncate">{r.referred_email || "—"}</TableCell>
                         <TableCell className="capitalize">{r.referred_type || "—"}</TableCell>
-                        <TableCell>{r.registration_date ? new Date(r.registration_date).toLocaleDateString() : "—"}</TableCell>
-                        <TableCell>{r.first_consultation_date ? new Date(r.first_consultation_date).toLocaleDateString() : "—"}</TableCell>
+                        <TableCell>{r.registration_date ? formatAppDate(r.registration_date) : "—"}</TableCell>
+                        <TableCell>{r.first_consultation_date ? formatAppDate(r.first_consultation_date) : "—"}</TableCell>
                         <TableCell><Badge variant={meta.variant}>{meta.label}</Badge></TableCell>
                         <TableCell className="text-right">
                           {r.reward_amount && r.reward_amount > 0

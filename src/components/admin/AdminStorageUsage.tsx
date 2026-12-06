@@ -1,3 +1,4 @@
+import { formatAppDateTime } from "@/lib/datetime";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -174,7 +175,7 @@ const AdminStorageUsage = () => {
                       <td className="py-2 pr-4"><Badge variant="outline">{f.bucket}</Badge></td>
                       <td className="py-2 pr-4 font-mono text-xs truncate max-w-[300px]">{f.path}</td>
                       <td className="py-2 pr-4 font-medium">{formatBytes(f.size)}</td>
-                      <td className="py-2 text-xs text-muted-foreground">{f.createdAt ? new Date(f.createdAt).toLocaleString() : "—"}</td>
+                      <td className="py-2 text-xs text-muted-foreground">{f.createdAt ? formatAppDateTime(f.createdAt) : "—"}</td>
                     </tr>
                   ))}
                 </tbody>

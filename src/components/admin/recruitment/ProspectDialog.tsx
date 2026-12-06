@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -332,7 +333,7 @@ const ProspectDialog = ({ open, onOpenChange, prospect, onSaved }: Props) => {
                         <span className="capitalize">{c.channel}</span>
                         {c.delivery_status && <Badge variant="outline" className="text-xs">{c.delivery_status}</Badge>}
                       </div>
-                      <span className="text-xs text-muted-foreground">{format(new Date(c.occurred_at), "PPp")}</span>
+                      <span className="text-xs text-muted-foreground">{formatAppTime(new Date(c.occurred_at), "PPp")}</span>
                     </div>
                     {c.subject && <p className="text-sm font-semibold mt-1">{c.subject}</p>}
                     {c.body && <p className="text-sm text-muted-foreground mt-1 line-clamp-3">{stripHtml(c.body)}</p>}
@@ -384,7 +385,7 @@ const ProspectDialog = ({ open, onOpenChange, prospect, onSaved }: Props) => {
                           <Badge variant={t.priority === "urgent" || t.priority === "high" ? "destructive" : "secondary"} className="text-xs">{t.priority}</Badge>
                           {overdue && <Badge variant="destructive" className="text-xs">Overdue</Badge>}
                         </div>
-                        {t.due_date && <p className="text-xs text-muted-foreground">Due {format(new Date(t.due_date), "PPp")}</p>}
+                        {t.due_date && <p className="text-xs text-muted-foreground">Due {formatAppTime(new Date(t.due_date), "PPp")}</p>}
                         {t.notes && <p className="text-sm mt-1">{t.notes}</p>}
                       </div>
                       <Button size="sm" variant="ghost" onClick={() => deleteTask(t.id)}><Trash2 className="h-4 w-4" /></Button>

@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { useEffect, useState } from "react";
 import { format } from "date-fns";
 import { AlertCircle, AlertTriangle, History, Loader2, RefreshCw } from "lucide-react";
@@ -107,7 +108,7 @@ export default function PatientConsultationHistory({ appointmentId }: { appointm
           {history.consultations.map(consultation => (
             <article key={consultation.appointment_id} className="space-y-3 border-t border-border pt-3">
               <header>
-                <p className="font-medium text-foreground">{format(new Date(consultation.scheduled_at), "d MMM yyyy, HH:mm")}</p>
+                <p className="font-medium text-foreground">{formatAppTime(new Date(consultation.scheduled_at), "d MMM yyyy, HH:mm")}</p>
                 <p className="text-xs text-muted-foreground">{consultation.doctor_name ? `Dr. ${consultation.doctor_name}` : "Doctor"}</p>
               </header>
               {consultation.reason && <p><span className="font-medium">Reason: </span>{consultation.reason}</p>}

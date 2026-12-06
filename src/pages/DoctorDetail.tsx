@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -322,11 +323,11 @@ const DoctorDetail = () => {
                   <p className="text-sm text-muted-foreground">No available appointments in the next 15 days.</p>
                 ) : (
                   <div className="space-y-3">
-                    <p className="text-sm font-medium text-primary">Next: {format(new Date(availability[0].start_at), "EEE, MMM d, h:mm a")}</p>
+                    <p className="text-sm font-medium text-primary">Next: {formatAppTime(new Date(availability[0].start_at), "EEE, MMM d, h:mm a")}</p>
                     <div className="grid grid-cols-2 gap-2">
                       {availability.slice(0, 8).map(slot => (
                         <Link key={slot.start_at} to={`/doctors?book=${doctor.profile_id}&at=${encodeURIComponent(slot.start_at)}`}>
-                          <Button variant="outline" size="sm" className="w-full text-xs">{format(new Date(slot.start_at), "EEE d, h:mm a")}</Button>
+                          <Button variant="outline" size="sm" className="w-full text-xs">{formatAppTime(new Date(slot.start_at), "EEE d, h:mm a")}</Button>
                         </Link>
                       ))}
                     </div>

@@ -1,3 +1,4 @@
+import { appDateKey, pickerDateKey } from "@/lib/datetime";
 import { supabase } from "@/integrations/supabase/client";
 
 export interface DoctorSlot {
@@ -16,7 +17,7 @@ export async function fetchDoctorSlots(doctorId?: string): Promise<DoctorSlot[]>
 }
 
 export function slotsOnDate(slots: DoctorSlot[], date: Date): DoctorSlot[] {
-  return slots.filter(slot => new Date(slot.start_at).toDateString() === date.toDateString());
+  return slots.filter(slot => appDateKey(slot.start_at) === pickerDateKey(date));
 }
 
 export function firstDoctorSlot(slots: DoctorSlot[], doctorId: string): DoctorSlot | undefined {

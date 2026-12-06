@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -68,7 +69,7 @@ export default function ActivationPipeline() {
                       <CheckCircle2 className="h-3 w-3 text-emerald-500" />
                       <span className="font-medium">{STAGES.find((s) => s.key === e.event_type)?.label || e.event_type}</span>
                       <Clock className="h-3 w-3 text-muted-foreground ml-2" />
-                      <span className="text-muted-foreground text-xs">{format(new Date(e.occurred_at), "yyyy-MM-dd HH:mm")}</span>
+                      <span className="text-muted-foreground text-xs">{formatAppTime(new Date(e.occurred_at), "yyyy-MM-dd HH:mm")}</span>
                     </div>
                   ))}
                 </div>

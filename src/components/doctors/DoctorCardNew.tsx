@@ -1,3 +1,4 @@
+import { appRelativeDay, formatAppTime } from "@/lib/datetime";
 import { Link } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -34,15 +35,7 @@ interface Doctor {
 
 const formatNextAvailable = (iso?: string | null) => {
   if (!iso) return null;
-  const d = new Date(iso);
-  const now = new Date();
-  const sameDay = d.toDateString() === now.toDateString();
-  const tomorrow = new Date(now); tomorrow.setDate(now.getDate() + 1);
-  const isTomorrow = d.toDateString() === tomorrow.toDateString();
-  const time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  if (sameDay) return `Today ${time}`;
-  if (isTomorrow) return `Tomorrow ${time}`;
-  return d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) + ` ${time}`;
+  return `${appRelativeDay(iso)} ${formatAppTime(iso, "HH:mm")}`;
 };
 
 interface DoctorCardNewProps {

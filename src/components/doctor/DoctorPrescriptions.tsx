@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { loadAppointmentDisplay } from "@/lib/appointmentDisplay";
 import { lazy, Suspense, useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -193,7 +194,7 @@ const DoctorPrescriptions = ({ user }: DoctorPrescriptionsProps) => {
                     <div className="flex items-center gap-2">
                       <span className="font-medium text-foreground">{rx.patientName}</span>
                       <Badge variant="outline" className="text-[10px] px-1.5 py-0">
-                        {format(new Date(rx.created_at), "dd MMM yyyy")}
+                        {formatAppTime(new Date(rx.created_at), "dd MMM yyyy")}
                       </Badge>
                     </div>
                     {rx.diagnosis && (
@@ -221,10 +222,10 @@ const DoctorPrescriptions = ({ user }: DoctorPrescriptionsProps) => {
                 <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
                   <span>{rx.medications.length} medication{rx.medications.length !== 1 ? "s" : ""}</span>
                   {rx.follow_up_date && (
-                    <span>Follow-up: {format(new Date(rx.follow_up_date), "dd MMM yyyy")}</span>
+                    <span>Follow-up: {formatAppTime(new Date(rx.follow_up_date), "dd MMM yyyy")}</span>
                   )}
                   {rx.updated_at !== rx.created_at && (
-                    <span>Updated: {format(new Date(rx.updated_at), "dd MMM yyyy")}</span>
+                    <span>Updated: {formatAppTime(new Date(rx.updated_at), "dd MMM yyyy")}</span>
                   )}
                 </div>
               </div>

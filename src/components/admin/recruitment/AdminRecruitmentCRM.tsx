@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -304,7 +305,7 @@ const AdminRecruitmentCRM = () => {
                           <span className="font-medium">{t.title}</span>
                           {p && <span className="text-muted-foreground"> — {p.first_name} {p.last_name}</span>}
                         </div>
-                        <span className="text-xs text-muted-foreground">{format(new Date(t.due_date), "PP")}</span>
+                        <span className="text-xs text-muted-foreground">{formatAppTime(new Date(t.due_date), "PP")}</span>
                       </div>
                     );
                   })}
@@ -361,7 +362,7 @@ const AdminRecruitmentCRM = () => {
                         </div>
                       </TableCell>
                       <TableCell><Badge variant="outline">{stageLabel(p.stage)}</Badge></TableCell>
-                      <TableCell>{p.next_follow_up_date ? format(new Date(p.next_follow_up_date), "PP") : "—"}</TableCell>
+                      <TableCell>{p.next_follow_up_date ? formatAppTime(new Date(p.next_follow_up_date), "PP") : "—"}</TableCell>
                       <TableCell>{p.__source !== "doctor" && <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); deleteProspect(p.id); }}>Delete</Button>}</TableCell>
                     </TableRow>
                   ))}
@@ -391,7 +392,7 @@ const AdminRecruitmentCRM = () => {
                             {overdue && <Badge variant="destructive" className="text-xs">Overdue</Badge>}
                             {p && <Button size="sm" variant="link" className="h-auto p-0 text-xs" onClick={() => openEdit(p)}>→ {p.first_name} {p.last_name}</Button>}
                           </div>
-                          {t.due_date && <p className="text-xs text-muted-foreground">{format(new Date(t.due_date), "PPp")}</p>}
+                          {t.due_date && <p className="text-xs text-muted-foreground">{formatAppTime(new Date(t.due_date), "PPp")}</p>}
                         </div>
                       </div>
                     );
@@ -418,7 +419,7 @@ const AdminRecruitmentCRM = () => {
                     <TableRow key={r.id}>
                       <TableCell>{r.referrer_name}</TableCell>
                       <TableCell>{r.prospect_name}</TableCell>
-                      <TableCell>{format(new Date(r.referral_date), "PP")}</TableCell>
+                      <TableCell>{formatAppTime(new Date(r.referral_date), "PP")}</TableCell>
                       <TableCell><Badge variant="outline" className="capitalize">{r.status}</Badge></TableCell>
                       <TableCell className="max-w-xs truncate">{r.notes}</TableCell>
                     </TableRow>

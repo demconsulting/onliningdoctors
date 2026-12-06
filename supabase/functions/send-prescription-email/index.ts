@@ -91,7 +91,7 @@ Deno.serve(async (req) => {
       <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto">
         <h2>Your Prescription from Dr. ${doctorName}</h2>
         <p>Prescription number: <strong>${rxNumber}</strong></p>
-        <p>Issued on ${new Date(rx!.created_at).toLocaleDateString()}.</p>
+        <p>Issued on ${new Date(rx!.created_at).toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Johannesburg" })}.</p>
         <p>You can view and download your prescription securely here:</p>
         <p><a href="${verifyUrl}" style="display:inline-block;padding:10px 18px;background:#0891b2;color:#fff;text-decoration:none;border-radius:6px">View Prescription</a></p>
         <hr/>

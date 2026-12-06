@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Crown, Shield, Sparkles, Lock, Handshake, Zap } from "lucide-react";
@@ -35,7 +36,7 @@ const FoundingBenefitsCard = ({ doctor, plan }: Props) => {
               <CardTitle className="text-xl font-display">Your Founding Benefits</CardTitle>
               <p className="text-sm text-muted-foreground">
                 {doctor.founding_doctor_since
-                  ? `Member since ${format(new Date(doctor.founding_doctor_since), "MMM yyyy")}`
+                  ? `Member since ${formatAppTime(new Date(doctor.founding_doctor_since), "MMM yyyy")}`
                   : "Lifetime founding member"}
               </p>
             </div>
@@ -48,7 +49,7 @@ const FoundingBenefitsCard = ({ doctor, plan }: Props) => {
       <CardContent className="relative grid gap-3 sm:grid-cols-2">
         <Benefit icon={Zap} title="Reduced Platform Fee" desc={feeDesc} />
         <Benefit icon={Sparkles} title="Premium Features Included" desc="All advanced tools at no extra cost" />
-        <Benefit icon={Lock} title="Locked-In Pricing" desc={doctor.founding_expiry ? `Until ${format(new Date(doctor.founding_expiry), "MMM yyyy")}` : "Protected for life"} />
+        <Benefit icon={Lock} title="Locked-In Pricing" desc={doctor.founding_expiry ? `Until ${formatAppTime(new Date(doctor.founding_expiry), "MMM yyyy")}` : "Protected for life"} />
         <Benefit icon={Handshake} title="Partnership Status" desc="Direct line to product & priority support" />
         <Benefit icon={Shield} title="Early Adopter" desc="First access to every new feature" />
         <Benefit icon={Crown} title="Founding Recognition" desc="Featured placement in doctor directory" />

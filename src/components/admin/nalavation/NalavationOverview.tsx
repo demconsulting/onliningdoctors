@@ -1,3 +1,4 @@
+import { formatAppDate } from "@/lib/datetime";
 import { formatCurrency } from "@/lib/currency";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -112,7 +113,7 @@ const NalavationOverview = () => {
             renewals.map((r) => (
               <div key={r.label} className="flex items-center justify-between rounded-md border border-border px-3 py-2">
                 <span className="truncate text-sm">{r.label}</span>
-                <Badge variant="secondary">{r.kind} · {new Date(r.expires).toLocaleDateString()}</Badge>
+                <Badge variant="secondary">{r.kind} · {formatAppDate(r.expires)}</Badge>
               </div>
             ))
           )}

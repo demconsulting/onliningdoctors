@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -41,7 +42,7 @@ const AdminConsultationOutcomes = () => {
                 <AlertTriangle className="h-4 w-4 text-warning" />
                 <span className="text-sm font-medium text-foreground">Dr. {o.doctor?.full_name || "Unknown"}</span>
               </div>
-              <span className="text-xs text-muted-foreground">{format(new Date(o.created_at), "MMM d, yyyy")}</span>
+              <span className="text-xs text-muted-foreground">{formatAppTime(new Date(o.created_at), "MMM d, yyyy")}</span>
             </div>
             <div className="flex flex-wrap gap-2">
               {o.outcome && <Badge variant="outline" className="text-xs">{o.outcome}</Badge>}

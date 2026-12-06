@@ -19,3 +19,4 @@
 - Monetary displays use src/lib/currency formatCurrency with the doctor's country for consultations and explicit stored/report currency for non-consultation reports; formatting never converts values. Doctors Onlining Paystack initialization explicitly sends ZAR in test and live modes with no fallback.
 
 - Fee explanations read the effective active plan via get_my_fee_settings (founding priority); Paystack previews use calculateDirectSettlement because the main account bears gateway charges, while historical transaction snapshots remain authoritative.
+- Display every stored UTC instant through src/lib/datetime (Africa/Johannesburg, labelled SAST); slots are generated server-side every 30 minutes aligned to :00/:30 so booking, directory, calendar, emails and prescriptions agree.

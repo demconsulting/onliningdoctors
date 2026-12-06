@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -172,7 +173,7 @@ const RecalcProcessingFees = ({ selectedPaymentIds = [], onComplete }: Props) =>
             <div className="space-y-1 text-xs">
               {logs.map((l) => (
                 <div key={l.id} className="flex flex-wrap items-center justify-between gap-2 rounded border px-2 py-1">
-                  <span>{format(new Date(l.recalculation_date), "MMM dd, yyyy HH:mm")}</span>
+                  <span>{formatAppTime(new Date(l.recalculation_date), "MMM dd, yyyy HH:mm")}</span>
                   <span className="text-muted-foreground">
                     {l.old_processing_fee_percentage ?? "—"}% → <strong className="text-foreground">{l.new_processing_fee_percentage}%</strong>
                   </span>

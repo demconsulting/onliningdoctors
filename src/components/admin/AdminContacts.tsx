@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -66,7 +67,7 @@ const AdminContacts = () => {
             </div>
             {s.subject && <p className="text-sm font-medium text-foreground">{s.subject}</p>}
             <p className="text-sm text-muted-foreground">{s.message}</p>
-            <p className="text-[10px] text-muted-foreground">{format(new Date(s.created_at), "MMM d, yyyy h:mm a")}</p>
+            <p className="text-[10px] text-muted-foreground">{formatAppTime(new Date(s.created_at), "MMM d, yyyy h:mm a")}</p>
           </div>
         ))}
       </CardContent>

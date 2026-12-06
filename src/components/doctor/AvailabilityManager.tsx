@@ -175,7 +175,7 @@ const AvailabilityManager = ({ user }: AvailabilityManagerProps) => {
         <CardTitle className="flex items-center gap-2 font-display">
           <Clock className="h-5 w-5 text-primary" /> Weekly Availability
         </CardTitle>
-        <p className="text-sm text-muted-foreground">Add multiple time ranges per day for flexible scheduling.</p>
+        <p className="text-sm text-muted-foreground">Add multiple time ranges per day for flexible scheduling. Enter times in South African time (SAST); patients book in 30-minute steps on the hour and half hour.</p>
       </CardHeader>
       <CardContent className="space-y-4">
         {days.map((day, dayIdx) => (

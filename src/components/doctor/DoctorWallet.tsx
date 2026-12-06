@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -368,7 +369,7 @@ const DoctorWallet = ({ user, doctorCountry }: Props) => {
                       <TableBody>
                         {filtered.map(t => (
                           <TableRow key={t.id}>
-                            <TableCell className="text-xs">{format(new Date(t.date), "MMM d, yyyy")}</TableCell>
+                            <TableCell className="text-xs">{formatAppTime(new Date(t.date), "MMM d, yyyy")}</TableCell>
                             <TableCell className="text-sm">{t.patient}</TableCell>
                             <TableCell className="text-xs">{TYPE_LABEL[t.type] || t.type}</TableCell>
                             <TableCell className="text-right text-sm">{fmt(t.gross)}</TableCell>
@@ -390,7 +391,7 @@ const DoctorWallet = ({ user, doctorCountry }: Props) => {
                           <Badge variant="outline" className={STATUS_BADGE[t.status].cls}>{STATUS_BADGE[t.status].label}</Badge>
                         </div>
                         <div className="flex items-center justify-between text-xs text-muted-foreground">
-                          <span>{format(new Date(t.date), "MMM d, yyyy")}</span>
+                          <span>{formatAppTime(new Date(t.date), "MMM d, yyyy")}</span>
                           <span>{TYPE_LABEL[t.type] || t.type}</span>
                         </div>
                         <div className="flex items-center justify-between text-sm">
@@ -433,7 +434,7 @@ const DoctorWallet = ({ user, doctorCountry }: Props) => {
                       const meta = STATUS_BADGE[status] || STATUS_BADGE.pending;
                       return (
                         <TableRow key={p.id}>
-                          <TableCell className="text-xs">{format(new Date(p.created_at), "MMM d, yyyy")}</TableCell>
+                          <TableCell className="text-xs">{formatAppTime(new Date(p.created_at), "MMM d, yyyy")}</TableCell>
                           <TableCell className="text-right font-semibold">{fmt(Number(p.amount))}</TableCell>
                           <TableCell><Badge variant="outline" className={meta.cls}>{meta.label}</Badge></TableCell>
                           <TableCell className="text-xs text-muted-foreground">{p.admin_notes || "—"}</TableCell>

@@ -1,3 +1,4 @@
+import { formatAppDateTime } from "@/lib/datetime";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -68,7 +69,7 @@ const AdminMedicalAuditLogs = () => {
               <tbody>
                 {filtered.map((r) => (
                   <tr key={r.id} className="border-b border-border/60">
-                    <td className="py-2 pr-3 whitespace-nowrap">{new Date(r.created_at).toLocaleString()}</td>
+                    <td className="py-2 pr-3 whitespace-nowrap">{formatAppDateTime(r.created_at)}</td>
                     <td className="py-2 pr-3">{r.actor_name || r.actor_id.slice(0, 8)}</td>
                     <td className="py-2 pr-3"><Badge variant="outline">{r.action_type}</Badge></td>
                     <td className="py-2 pr-3">{r.record_type}</td>

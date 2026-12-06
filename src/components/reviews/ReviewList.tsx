@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -74,7 +75,7 @@ const ReviewList = ({ doctorId }: ReviewListProps) => {
                 ))}
               </div>
               <span className="text-[10px] text-muted-foreground">
-                {format(new Date(r.created_at), "MMM d, yyyy")}
+                {formatAppTime(new Date(r.created_at), "MMM d, yyyy")}
               </span>
             </div>
 

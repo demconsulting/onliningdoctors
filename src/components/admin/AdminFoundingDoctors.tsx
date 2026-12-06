@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { formatCurrency } from "@/lib/currency";
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -187,7 +188,7 @@ const AdminFoundingDoctors = () => {
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
                           <p className="font-semibold">{profiles[a.doctor_id]?.full_name || a.doctor_id}</p>
-                          <p className="text-xs text-muted-foreground">{a.specialty} • {a.years_experience ?? "?"} yrs experience • {format(new Date(a.created_at), "PP")}</p>
+                          <p className="text-xs text-muted-foreground">{a.specialty} • {a.years_experience ?? "?"} yrs experience • {formatAppTime(new Date(a.created_at), "PP")}</p>
                         </div>
                         <div className="flex gap-2">
                           <Button size="sm" onClick={() => approve(a)} disabled={remaining <= 0}>
@@ -218,7 +219,7 @@ const AdminFoundingDoctors = () => {
                       <TableRow key={a.id}>
                         <TableCell>{profiles[a.doctor_id]?.full_name || a.doctor_id}</TableCell>
                         <TableCell>{a.specialty}</TableCell>
-                        <TableCell>{format(new Date(a.created_at), "PP")}</TableCell>
+                        <TableCell>{formatAppTime(new Date(a.created_at), "PP")}</TableCell>
                         <TableCell><Button size="sm" onClick={() => approve(a)} disabled={remaining <= 0}>Promote</Button></TableCell>
                       </TableRow>
                     ))}

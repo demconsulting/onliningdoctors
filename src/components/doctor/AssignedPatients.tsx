@@ -1,3 +1,4 @@
+import { formatAppDate } from "@/lib/datetime";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -68,7 +69,7 @@ const AssignedPatients = ({ user }: { user: User }) => {
               <div key={p.patient_id} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
                 <div className="min-w-0">
                   <p className="truncate font-medium text-foreground">{p.full_name || "Unnamed patient"}</p>
-                  <p className="text-xs text-muted-foreground">Assigned {new Date(p.assigned_at).toLocaleDateString()}</p>
+                  <p className="text-xs text-muted-foreground">Assigned {formatAppDate(p.assigned_at)}</p>
                 </div>
                 <Button size="sm" variant="outline" disabled={openingId === p.patient_id} onClick={() => openPatient(p)}>
                   {openingId === p.patient_id && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} View

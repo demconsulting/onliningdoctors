@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -205,7 +206,7 @@ const PrescriptionView = ({ appointmentId, prescriptionId, viewAs, triggerLabel 
               </div>
               <div className="text-right">
                 <div className="text-3xl font-bold tracking-wider text-primary/80" style={{ fontFamily: "monospace" }}>℞</div>
-                <p className="text-xs text-gray-500 mt-1">Date: {format(new Date(prescription.created_at), "dd MMM yyyy")}</p>
+                <p className="text-xs text-gray-500 mt-1">Date: {formatAppTime(new Date(prescription.created_at), "dd MMM yyyy")}</p>
                 {prescription.prescription_number && (
                   <p className="text-xs text-gray-600 mt-0.5 font-mono">{prescription.prescription_number}</p>
                 )}
@@ -217,9 +218,9 @@ const PrescriptionView = ({ appointmentId, prescriptionId, viewAs, triggerLabel 
               <div><span className="font-semibold">Patient:</span> {patientProfile?.full_name || "—"}</div>
               <div><span className="font-semibold">Gender:</span> {patientProfile?.gender || "—"}</div>
               {patientProfile?.date_of_birth && (
-                <div><span className="font-semibold">DOB:</span> {format(new Date(patientProfile.date_of_birth), "dd MMM yyyy")}</div>
+                <div><span className="font-semibold">DOB:</span> {formatAppTime(new Date(patientProfile.date_of_birth), "dd MMM yyyy")}</div>
               )}
-              <div><span className="font-semibold">Consult Date:</span> {format(new Date(prescription.created_at), "dd MMM yyyy")}</div>
+              <div><span className="font-semibold">Consult Date:</span> {formatAppTime(new Date(prescription.created_at), "dd MMM yyyy")}</div>
               {prescription.allergies_noted && (
                 <div className="col-span-2"><span className="font-semibold text-red-600">⚠ Allergies:</span>{" "}
                   <span className="text-red-600">{prescription.allergies_noted}</span></div>
@@ -302,7 +303,7 @@ const PrescriptionView = ({ appointmentId, prescriptionId, viewAs, triggerLabel 
 
             {prescription.follow_up_date && (
               <div className="mb-4 text-sm">
-                <span className="font-semibold">Follow-up appointment:</span> {format(new Date(prescription.follow_up_date), "dd MMM yyyy")}
+                <span className="font-semibold">Follow-up appointment:</span> {formatAppTime(new Date(prescription.follow_up_date), "dd MMM yyyy")}
               </div>
             )}
 
@@ -327,7 +328,7 @@ const PrescriptionView = ({ appointmentId, prescriptionId, viewAs, triggerLabel 
 
             <div className="text-center mt-4 pt-3 border-t border-dashed border-gray-300">
               <p className="text-[10px] text-gray-400">
-                Generated securely through Doctors Onlining · {format(new Date(), "dd MMM yyyy, HH:mm")} ·
+                Generated securely through Doctors Onlining · {formatAppTime(new Date(), "dd MMM yyyy, HH:mm")} ·
                 {" "}Verify at <span className="font-mono">{verifyUrl}</span>
               </p>
             </div>

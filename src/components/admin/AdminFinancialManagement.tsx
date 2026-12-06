@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { formatCurrency } from "@/lib/currency";
 import { csvCell } from "@/lib/csvCell";
 import { useEffect, useMemo, useState } from "react";
@@ -266,11 +267,11 @@ const AdminFinancialManagement = () => {
     payments.forEach((p) => {
       const c = classifyPayment(p, convMap[p.id]);
       if (!c.included) return;
-      const key = format(new Date(p.paid_at || p.created_at), "yyyy-MM");
+      const key = formatAppTime(new Date(p.paid_at || p.created_at), "yyyy-MM");
       if (buckets[key]) buckets[key].revenue += c.amount;
     });
     expenses.forEach((e) => {
-      const key = format(new Date(e.expense_date), "yyyy-MM");
+      const key = formatAppTime(new Date(e.expense_date), "yyyy-MM");
       if (buckets[key]) buckets[key].expenses += Number(e.amount);
     });
     Object.values(buckets).forEach((b) => (b.profit = b.revenue - b.expenses));
@@ -586,7 +587,7 @@ const PayoutsTab = ({ doctorSummary, appointments, patientNames }: any) => {
                       const net = +(c.amount - c.processing_fee - c.platform_fee - referral).toFixed(2);
                       return (
                         <TableRow key={p.id}>
-                          <TableCell className="text-xs whitespace-nowrap">{format(new Date(p.paid_at || p.created_at), "MMM dd, yyyy")}</TableCell>
+                          <TableCell className="text-xs whitespace-nowrap">{formatAppTime(new Date(p.paid_at || p.created_at), "MMM dd, yyyy")}</TableCell>
                           <TableCell className="text-xs">{appt?.reason || (p.appointment_id ? String(p.appointment_id).slice(0, 8) : "—")}</TableCell>
                           <TableCell className="text-xs">{(p.patient_id && patientNames[p.patient_id]) || "—"}</TableCell>
                           <TableCell className="text-sm">{fmt(c.amount)}</TableCell>
@@ -679,7 +680,7 @@ const RevenueTab = ({ payments, doctorNames, conversions, convMap, onChange }: a
                   const cls = p._class;
                   return (
                     <TableRow key={p.id}>
-                      <TableCell className="text-xs whitespace-nowrap">{format(new Date(p.paid_at || p.created_at), "MMM dd, yyyy")}</TableCell>
+                      <TableCell className="text-xs whitespace-nowrap">{formatAppTime(new Date(p.paid_at || p.created_at), "MMM dd, yyyy")}</TableCell>
                       <TableCell className="text-sm">{doctorNames[p.doctor_id] || "—"}</TableCell>
                       <TableCell className="text-sm">
                         {cls.converted ? (
@@ -931,7 +932,7 @@ const CurrencyConversionPanel = ({ payments, doctorNames, conversions, convMap, 
                           />
                         )}
                       </TableCell>
-                      <TableCell className="text-xs whitespace-nowrap">{format(new Date(p.paid_at || p.created_at), "MMM dd, yyyy")}</TableCell>
+                      <TableCell className="text-xs whitespace-nowrap">{formatAppTime(new Date(p.paid_at || p.created_at), "MMM dd, yyyy")}</TableCell>
                       <TableCell className="text-sm">{doctorNames[p.doctor_id] || "—"}</TableCell>
                       <TableCell className="text-sm">{fmt(Number(p.amount), cur)}</TableCell>
                       <TableCell className="text-sm">
@@ -967,7 +968,7 @@ const CurrencyConversionPanel = ({ payments, doctorNames, conversions, convMap, 
             <div className="space-y-3">
               <div className="rounded-md bg-muted/50 p-3 text-sm">
                 <div><strong>Original:</strong> {fmt(Number(editing.amount), editing.currency || "—")}</div>
-                <div className="text-xs text-muted-foreground">Payment {String(editing.id).slice(0, 8)} · {format(new Date(editing.paid_at || editing.created_at), "MMM dd, yyyy")}</div>
+                <div className="text-xs text-muted-foreground">Payment {String(editing.id).slice(0, 8)} · {formatAppTime(new Date(editing.paid_at || editing.created_at), "MMM dd, yyyy")}</div>
               </div>
               <div>
                 <Label>Conversion method</Label>
@@ -1050,7 +1051,7 @@ const ExpensesTab = ({ expenses, categories, onChange }: { expenses: Expense[]; 
   const [editing, setEditing] = useState<Expense | null>(null);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<any>({
-    expense_date: format(new Date(), "yyyy-MM-dd"),
+    expense_date: formatAppTime(new Date(), "yyyy-MM-dd"),
     category_id: "", supplier: "", description: "",
     amount: "", vat_amount: "0", currency: "ZAR",
     payment_method: "card", status: "paid", notes: "", tax_deductible: true,
@@ -1059,7 +1060,7 @@ const ExpensesTab = ({ expenses, categories, onChange }: { expenses: Expense[]; 
 
   const openNew = () => {
     setEditing(null);
-    setForm({ expense_date: format(new Date(), "yyyy-MM-dd"), category_id: "", supplier: "", description: "", amount: "", vat_amount: "0", currency: "ZAR", payment_method: "card", status: "paid", notes: "", tax_deductible: true });
+    setForm({ expense_date: formatAppTime(new Date(), "yyyy-MM-dd"), category_id: "", supplier: "", description: "", amount: "", vat_amount: "0", currency: "ZAR", payment_method: "card", status: "paid", notes: "", tax_deductible: true });
     setReceiptFile(null);
     setOpenDialog(true);
   };
@@ -1140,7 +1141,7 @@ const ExpensesTab = ({ expenses, categories, onChange }: { expenses: Expense[]; 
                 <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground py-8">No expenses recorded</TableCell></TableRow>
               ) : expenses.map((e) => (
                 <TableRow key={e.id}>
-                  <TableCell className="text-xs whitespace-nowrap">{format(new Date(e.expense_date), "MMM dd, yyyy")}</TableCell>
+                  <TableCell className="text-xs whitespace-nowrap">{formatAppTime(new Date(e.expense_date), "MMM dd, yyyy")}</TableCell>
                   <TableCell className="text-sm">{e.category_id ? catMap[e.category_id]?.name || "—" : "—"}</TableCell>
                   <TableCell className="text-sm">{e.supplier || "—"}</TableCell>
                   <TableCell className="text-sm max-w-[260px] truncate">{e.description}</TableCell>
@@ -1224,11 +1225,11 @@ const RecurringTab = ({ recurring, categories, onChange }: { recurring: Recurrin
   const [form, setForm] = useState<any>({
     category_id: "", supplier: "", description: "", amount: "",
     currency: "ZAR", frequency: "monthly",
-    next_due_date: format(new Date(), "yyyy-MM-dd"),
+    next_due_date: formatAppTime(new Date(), "yyyy-MM-dd"),
     reminder_days: 7, is_active: true, notes: "",
   });
 
-  const openNew = () => { setEditing(null); setForm({ category_id: "", supplier: "", description: "", amount: "", currency: "ZAR", frequency: "monthly", next_due_date: format(new Date(), "yyyy-MM-dd"), reminder_days: 7, is_active: true, notes: "" }); setOpenDialog(true); };
+  const openNew = () => { setEditing(null); setForm({ category_id: "", supplier: "", description: "", amount: "", currency: "ZAR", frequency: "monthly", next_due_date: formatAppTime(new Date(), "yyyy-MM-dd"), reminder_days: 7, is_active: true, notes: "" }); setOpenDialog(true); };
   const openEdit = (r: Recurring) => { setEditing(r); setForm({ ...r, amount: String(r.amount) }); setOpenDialog(true); };
 
   const handleSave = async () => {

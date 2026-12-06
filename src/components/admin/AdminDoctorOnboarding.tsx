@@ -1,3 +1,4 @@
+import { formatAppDateTime } from "@/lib/datetime";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -166,7 +167,7 @@ const AdminDoctorOnboarding = () => {
                 <tbody className="divide-y divide-border">
                   {logs.map((l) => (
                     <tr key={l.id}>
-                      <td className="py-2 pr-4 text-xs text-muted-foreground whitespace-nowrap">{new Date(l.sent_at).toLocaleString()}</td>
+                      <td className="py-2 pr-4 text-xs text-muted-foreground whitespace-nowrap">{formatAppDateTime(l.sent_at)}</td>
                       <td className="py-2 pr-4"><Badge variant="outline">{l.email_type}</Badge></td>
                       <td className="py-2 pr-4">{l.recipient}</td>
                       <td className="py-2 pr-4 max-w-xs truncate">{l.subject}</td>

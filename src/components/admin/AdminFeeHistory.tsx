@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { formatCurrency } from "@/lib/currency";
 import { csvCell } from "@/lib/csvCell";
 import { useState, useEffect, useMemo } from "react";
@@ -107,7 +108,7 @@ const AdminFeeHistory = () => {
   const exportCsv = () => {
     const header = ["Date", "Doctor", "Patient", "Consultation fee", "Band", "Platform fee charged", "Platform fee (current band)", "Processing fee", "Doctor net", "Reference"];
     const lines = filtered.map((p) => [
-      format(new Date(p.paid_at || p.created_at), "yyyy-MM-dd HH:mm"),
+      formatAppTime(new Date(p.paid_at || p.created_at), "yyyy-MM-dd HH:mm"),
       names[p.doctor_id] || "",
       names[p.patient_id] || "",
       p.amount,
@@ -122,7 +123,7 @@ const AdminFeeHistory = () => {
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = `fee-history-${format(new Date(), "yyyy-MM-dd")}.csv`;
+    a.download = `fee-history-${formatAppTime(new Date(), "yyyy-MM-dd")}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -209,7 +210,7 @@ const AdminFeeHistory = () => {
                 )}
                 {filtered.map((p) => (
                   <TableRow key={p.id}>
-                    <TableCell className="whitespace-nowrap">{format(new Date(p.paid_at || p.created_at), "dd MMM yyyy")}</TableCell>
+                    <TableCell className="whitespace-nowrap">{formatAppTime(new Date(p.paid_at || p.created_at), "dd MMM yyyy")}</TableCell>
                     <TableCell>{names[p.doctor_id] || "—"}</TableCell>
                     <TableCell>{names[p.patient_id] || "—"}</TableCell>
                     <TableCell className="text-right">{money(p.amount, p.currency)}</TableCell>

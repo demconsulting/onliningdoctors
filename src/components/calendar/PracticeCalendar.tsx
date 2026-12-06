@@ -1,3 +1,4 @@
+import { formatAppTime, appDateKey, pickerDateKey } from "@/lib/datetime";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -147,7 +148,7 @@ const PracticeCalendar = ({ user, doctorId, practiceId, canManage = true }: Prop
               <span className="truncate">{name}</span>
             </div>
             <div className="mt-0.5 opacity-80">
-              {format(start, "HH:mm")} – {format(end, "HH:mm")}
+              {formatAppTime(start, "HH:mm")} – {formatAppTime(end, "HH:mm")}
             </div>
             {a.reason && <div className="mt-1 truncate opacity-70">{a.reason}</div>}
             <Badge variant="outline" className="mt-1.5 text-[10px] capitalize">{a.status.replace("_", " ")}</Badge>
@@ -179,7 +180,7 @@ const PracticeCalendar = ({ user, doctorId, practiceId, canManage = true }: Prop
             <Ban className="h-3.5 w-3.5" /> {b.block_type}
           </div>
           <div className="mt-0.5 text-muted-foreground">
-            {format(new Date(b.start_time), "MMM d HH:mm")} – {format(new Date(b.end_time), "MMM d HH:mm")}
+            {formatAppTime(new Date(b.start_time), "MMM d HH:mm")} – {formatAppTime(new Date(b.end_time), "MMM d HH:mm")}
           </div>
           {b.reason && <div className="mt-1 truncate text-muted-foreground">{b.reason}</div>}
         </div>
@@ -193,7 +194,7 @@ const PracticeCalendar = ({ user, doctorId, practiceId, canManage = true }: Prop
   );
 
   const itemsForDay = (day: Date) => {
-    const a = appointments.filter((x) => isSameDay(new Date(x.scheduled_at), day));
+    const a = appointments.filter((x) => appDateKey(x.scheduled_at) === pickerDateKey(day));
     const b = blocks.filter((x) => {
       const s = new Date(x.start_time), e = new Date(x.end_time);
       return (s <= endOfDay(day) && e >= startOfDay(day));
@@ -261,7 +262,7 @@ const PracticeCalendar = ({ user, doctorId, practiceId, canManage = true }: Prop
                 <div className="mt-1 space-y-0.5">
                   {a.slice(0, 2).map((x) => (
                     <div key={x.id} className={`truncate rounded px-1 py-0.5 text-[10px] ${apptColor(x)}`}>
-                      {format(new Date(x.scheduled_at), "HH:mm")} {x.patient?.full_name || x.patient_name || "Patient"}
+                      {formatAppTime(new Date(x.scheduled_at), "HH:mm")} {x.patient?.full_name || x.patient_name || "Patient"}
                     </div>
                   ))}
                   {total > 2 && <div className="text-[10px] text-muted-foreground">+{total - 2} more</div>}

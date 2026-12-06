@@ -1,3 +1,4 @@
+import { formatAppClock, formatAppDateTime } from "@/lib/datetime";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -179,7 +180,7 @@ const ConversationsTab = () => {
                 <Badge variant={c.status === "active" ? "default" : c.status === "escalated" ? "destructive" : "secondary"} className="text-[10px]">{c.status}</Badge>
                 {c.channel && <Badge variant="outline" className="text-[10px]">{c.channel}</Badge>}
               </div>
-              <p className="text-xs text-muted-foreground">{new Date(c.created_at).toLocaleString()} • User: {c.user_id ? c.user_id.slice(0, 8) + "..." : "Anonymous"}</p>
+              <p className="text-xs text-muted-foreground">{formatAppDateTime(c.created_at)} • User: {c.user_id ? c.user_id.slice(0, 8) + "..." : "Anonymous"}</p>
             </div>
             <Eye className="h-4 w-4 text-muted-foreground" />
           </div>
@@ -201,7 +202,7 @@ const ConversationsTab = () => {
                   <div key={m.id} className={`rounded-lg p-3 text-sm ${m.role === "user" ? "bg-primary/10 ml-8" : m.role === "assistant" ? "bg-muted mr-8" : "bg-accent/10 text-xs"}`}>
                     <p className="text-[10px] font-medium text-muted-foreground mb-1 uppercase">{m.role}</p>
                     <p className="whitespace-pre-wrap text-foreground">{m.content}</p>
-                    <p className="text-[10px] text-muted-foreground mt-1">{new Date(m.created_at).toLocaleTimeString()}</p>
+                    <p className="text-[10px] text-muted-foreground mt-1">{formatAppClock(m.created_at)}</p>
                   </div>
                 ))}
               </div>
@@ -251,8 +252,8 @@ const HandoffsTab = () => {
             </div>
             <p className="text-sm text-foreground">{h.reason}</p>
             <p className="text-xs text-muted-foreground">
-              {new Date(h.created_at).toLocaleString()}
-              {h.resolved_at && ` • Resolved: ${new Date(h.resolved_at).toLocaleString()}`}
+              {formatAppDateTime(h.created_at)}
+              {h.resolved_at && ` • Resolved: ${formatAppDateTime(h.resolved_at)}`}
             </p>
           </div>
           <div className="flex gap-1 flex-shrink-0">
@@ -311,7 +312,7 @@ const SupportTicketsTab = () => {
               </div>
               <p className="text-xs text-foreground">{t.name} • {t.email}</p>
               <p className="text-xs text-muted-foreground line-clamp-2">{t.message}</p>
-              <p className="text-[10px] text-muted-foreground">{new Date(t.created_at).toLocaleString()}</p>
+              <p className="text-[10px] text-muted-foreground">{formatAppDateTime(t.created_at)}</p>
             </div>
             <div className="flex gap-1 flex-shrink-0">
               {t.status === "open" && (

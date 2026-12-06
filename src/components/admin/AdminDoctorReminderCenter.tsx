@@ -1,3 +1,4 @@
+import { formatAppDate, formatAppDateTime } from "@/lib/datetime";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -304,12 +305,12 @@ const AdminDoctorReminderCenter = () => {
                       <div className="font-medium">{d.full_name}</div>
                       <div className="text-xs text-muted-foreground">{d.email || "—"}</div>
                     </td>
-                    <td className="p-3 text-xs whitespace-nowrap">{new Date(d.created_at).toLocaleDateString()}</td>
+                    <td className="p-3 text-xs whitespace-nowrap">{formatAppDate(d.created_at)}</td>
                     <td className="p-3">{d.license_document_path ? <CheckCircle2 className="h-4 w-4 text-green-500" /> : <Badge variant="destructive">Missing</Badge>}</td>
                     <td className="p-3">{d.id_document_path ? <CheckCircle2 className="h-4 w-4 text-green-500" /> : <Badge variant="destructive">Missing</Badge>}</td>
                     <td className="p-3">{d.avatar_url ? <CheckCircle2 className="h-4 w-4 text-green-500" /> : <Badge variant="secondary">Missing</Badge>}</td>
                     <td className="p-3"><Badge variant={completion(d) === 100 ? "default" : "outline"}>{completion(d)}%</Badge></td>
-                    <td className="p-3 text-xs whitespace-nowrap">{d.last_reminder_at ? new Date(d.last_reminder_at).toLocaleString() : "—"}</td>
+                    <td className="p-3 text-xs whitespace-nowrap">{d.last_reminder_at ? formatAppDateTime(d.last_reminder_at) : "—"}</td>
                     <td className="p-3 text-center">{d.reminder_count}</td>
                     <td className="p-3"><Button size="sm" variant="outline" onClick={() => openSend(d)}><Send className="mr-1 h-3 w-3" />Send</Button></td>
                   </tr>
@@ -336,13 +337,13 @@ const AdminDoctorReminderCenter = () => {
                   <tr><td colSpan={8} className="p-6 text-center text-muted-foreground">No reminders sent yet.</td></tr>
                 ) : logs.map((l) => (
                   <tr key={l.id}>
-                    <td className="p-3 text-xs whitespace-nowrap">{new Date(l.sent_at).toLocaleString()}</td>
+                    <td className="p-3 text-xs whitespace-nowrap">{formatAppDateTime(l.sent_at)}</td>
                     <td className="p-3"><div>{l.doctor_name || "—"}</div><div className="text-xs text-muted-foreground">{l.recipient}</div></td>
                     <td className="p-3"><Badge variant="outline">{l.email_type}</Badge></td>
                     <td className="p-3 max-w-xs truncate" title={l.subject}>{l.subject}</td>
                     <td className="p-3">{statusBadge(l.status)}</td>
-                    <td className="p-3 text-xs">{l.delivered_at ? new Date(l.delivered_at).toLocaleString() : "—"}</td>
-                    <td className="p-3 text-xs">{l.opened_at ? new Date(l.opened_at).toLocaleString() : "—"}</td>
+                    <td className="p-3 text-xs">{l.delivered_at ? formatAppDateTime(l.delivered_at) : "—"}</td>
+                    <td className="p-3 text-xs">{l.opened_at ? formatAppDateTime(l.opened_at) : "—"}</td>
                     <td className="p-3"><Button size="sm" variant="ghost" onClick={() => resend(l)}>Resend</Button></td>
                   </tr>
                 ))}

@@ -1,3 +1,4 @@
+import { formatAppTime } from "@/lib/datetime";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -58,7 +59,7 @@ const AdminAppointments = () => {
                 <tr key={a.id} className="text-foreground">
                   <td className="py-2 pr-4">{a.patient?.full_name || "—"}</td>
                   <td className="py-2 pr-4">{a.doctor?.full_name || "—"}</td>
-                  <td className="py-2 pr-4 text-muted-foreground">{format(new Date(a.scheduled_at), "MMM d, yyyy h:mm a")}</td>
+                  <td className="py-2 pr-4 text-muted-foreground">{formatAppTime(new Date(a.scheduled_at), "MMM d, yyyy h:mm a")}</td>
                   <td className="py-2 pr-4">
                     <Badge variant="outline" className={statusColors[a.status] || ""}>{a.status}</Badge>
                   </td>

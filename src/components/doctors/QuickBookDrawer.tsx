@@ -1,3 +1,4 @@
+import { appDateKey, appRelativeDay, formatAppTime } from "@/lib/datetime";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -123,7 +124,7 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
   const slotsByDay = useMemo(() => {
     const map = new Map<string, Slot[]>();
     for (const s of slots) {
-      const key = format(s.startAt, "yyyy-MM-dd");
+      const key = appDateKey(s.startAt);
       const arr = map.get(key) || [];
       arr.push(s);
       map.set(key, arr);
@@ -262,13 +263,7 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
   const displayName = `${doctor.title ? `${doctor.title} ` : "Dr. "}${name}`;
 
   const summaryLabel = selectedStart
-    ? (() => {
-        const today = new Date();
-        const tomorrow = addDays(today, 1);
-        if (isSameDay(selectedStart, today)) return `Today, ${format(selectedStart, "HH:mm")}`;
-        if (isSameDay(selectedStart, tomorrow)) return `Tomorrow, ${format(selectedStart, "HH:mm")}`;
-        return format(selectedStart, "EEE d MMM, HH:mm");
-      })()
+    ? `${appRelativeDay(selectedStart)}, ${formatAppTime(selectedStart, "HH:mm")}`
     : null;
 
   return (
@@ -349,14 +344,7 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
                 </div>
                 <div className="space-y-3">
                   {slotsByDay.map(([dayKey, daySlots]) => {
-                    const day = new Date(dayKey);
-                    const today = new Date();
-                    const tomorrow = addDays(today, 1);
-                    const label = isSameDay(day, today)
-                      ? "Today"
-                      : isSameDay(day, tomorrow)
-                      ? "Tomorrow"
-                      : format(day, "EEE d MMM");
+                    const label = appRelativeDay(daySlots[0].startAt);
                     return (
                       <div key={dayKey}>
                         <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
@@ -372,7 +360,7 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
                                 className={cn("text-xs", active && "ring-2 ring-primary ring-offset-1")}
                                 onClick={() => setSelectedStart(s.startAt)}
                               >
-                                {format(s.startAt, "HH:mm")}
+                                {formatAppTime(s.startAt, "HH:mm")}
                               </Button>
                             );
                           })}
