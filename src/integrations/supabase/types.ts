@@ -7488,6 +7488,10 @@ export type Database = {
         Returns: string
       }
       can_impersonate: { Args: { _user_id: string }; Returns: boolean }
+      can_read_appointment_prescription: {
+        Args: { _appointment: string }
+        Returns: boolean
+      }
       check_appointment_conflict: {
         Args: {
           _doctor_id: string
@@ -7552,6 +7556,17 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      get_appointment_display_names: {
+        Args: { _appointment_ids: string[] }
+        Returns: {
+          appointment_id: string
+          dependent_name: string
+          doctor_avatar: string
+          doctor_name: string
+          patient_avatar: string
+          patient_name: string
+        }[]
+      }
       get_assigned_patient_detail: {
         Args: { _patient_id: string }
         Returns: Json
@@ -7574,6 +7589,13 @@ export type Database = {
       }
       get_doctor_blocked_slots: {
         Args: { _doctor_id: string }
+        Returns: {
+          end_time: string
+          start_time: string
+        }[]
+      }
+      get_doctor_busy_ranges: {
+        Args: { _doctor_id: string; _from: string; _to: string }
         Returns: {
           end_time: string
           start_time: string
@@ -7708,6 +7730,7 @@ export type Database = {
         Args: { _country: string; _id_type: string; _id_value: string }
         Returns: string
       }
+      is_bookable_doctor: { Args: { _doctor: string }; Returns: boolean }
       is_doctor_available_now: { Args: { _doctor: string }; Returns: boolean }
       is_identity_verified: { Args: { _user: string }; Returns: boolean }
       is_platform_admin: { Args: { _user_id: string }; Returns: boolean }
@@ -7728,6 +7751,14 @@ export type Database = {
       link_practice_patient: {
         Args: { _practice_patient_id: string }
         Returns: string
+      }
+      list_available_doctor_slots: {
+        Args: { _doctor_id?: string; _from?: string; _to?: string }
+        Returns: {
+          doctor_id: string
+          end_at: string
+          start_at: string
+        }[]
       }
       list_group_practice_admins: {
         Args: { _practice_id: string }

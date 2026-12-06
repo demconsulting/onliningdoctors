@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { DiagnosticsSnapshot } from "@/services/webrtc/types";
 import { useConsultationChat } from "@/services/webrtc/useConsultationChat";
+import { loadAppointmentDisplay } from "@/lib/appointmentDisplay";
 
 const PrescriptionForm = lazy(() => import("@/components/doctor/PrescriptionForm"));
 
@@ -78,21 +79,12 @@ const CallPage = () => {
       setDoctorId(apt.doctor_id);
       setPatientId(apt.patient_id);
 
-      const [{ data: patProfile }, { data: docProfile }] = await Promise.all([
-        supabase.from("profiles").select("full_name").eq("id", apt.patient_id).maybeSingle(),
-        supabase.from("profiles").select("full_name").eq("id", apt.doctor_id).maybeSingle(),
-      ]);
-      setPatientName(patProfile?.full_name || "Patient");
-      const docLabel = docProfile?.full_name ? `Dr. ${docProfile.full_name}` : "Doctor";
-      setLocalName(uid === apt.doctor_id ? docLabel : (patProfile?.full_name || "Patient"));
-      setRemoteName(uid === apt.doctor_id ? (patProfile?.full_name || "Patient") : docLabel);
-
-      if (apt.dependent_id) {
-        const { data: dependent } = await supabase.from("dependents").select("full_name").eq("id", apt.dependent_id).maybeSingle();
-        const name = dependent?.full_name || "Dependent patient";
-        setPatientName(name);
-        if (uid === apt.doctor_id) setRemoteName(name);
-      }
+      const [display] = await loadAppointmentDisplay([{ id: appointmentId }]);
+      const name = display?.patient.full_name || "Patient";
+      const docLabel = display?.doctor.full_name || "Doctor";
+      setPatientName(name);
+      setLocalName(uid === apt.doctor_id ? docLabel : name);
+      setRemoteName(uid === apt.doctor_id ? name : docLabel);
 
       setLoading(false);
     };

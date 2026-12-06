@@ -17,7 +17,8 @@ import SuggestionChips from "@/components/shared/SuggestionChips";
 import ConsentCheckboxes from "@/components/patient/ConsentCheckboxes";
 import { useGeoLocation } from "@/hooks/useGeoLocation";
 import { getCurrencySymbol, COUNTRY_CURRENCY } from "@/lib/currency";
-import { format, getDay, isBefore, startOfDay, endOfDay } from "date-fns";
+import { format, isBefore, startOfDay } from "date-fns";
+import { fetchDoctorSlots, slotsOnDate, type DoctorSlot } from "@/lib/doctorSlots";
 import { cn } from "@/lib/utils";
 import MedicalAidPanel, { type ActiveMedicalAidRequest } from "@/components/patient/MedicalAidPanel";
 
@@ -27,35 +28,12 @@ interface BookAppointmentProps {
   preselectDoctorId?: string | null;
 }
 
-interface AvailabilitySlot {
-  day_of_week: number;
-  start_time: string;
-  end_time: string;
-  is_available: boolean | null;
-  slot_duration_minutes: number | null;
-}
-
 const COMMON_REASONS = [
   "General check-up", "Flu / Cold symptoms", "Headache / Migraine",
   "Skin condition", "Stomach / Digestive issues", "Back / Joint pain",
   "Follow-up consultation", "Prescription refill", "Mental health concern",
   "Chronic disease management", "Lab results review", "Second opinion"
 ];
-
-function generateTimeSlots(startTime: string, endTime: string, durationMin: number): string[] {
-  const slots: string[] = [];
-  const [sh, sm] = startTime.split(":").map(Number);
-  const [eh, em] = endTime.split(":").map(Number);
-  let current = sh * 60 + sm;
-  const end = eh * 60 + em;
-  while (current + durationMin <= end) {
-    const h = Math.floor(current / 60);
-    const m = current % 60;
-    slots.push(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
-    current += durationMin;
-  }
-  return slots;
-}
 
 function formatSlotTime(t: string) {
   const [h, m] = t.split(":").map(Number);
@@ -97,7 +75,7 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
   const [reason, setReason] = useState("");
   const [loading, setLoading] = useState(false);
   const [loadingDoctors, setLoadingDoctors] = useState(false);
-  const [availability, setAvailability] = useState<AvailabilitySlot[]>([]);
+  const [availability, setAvailability] = useState<DoctorSlot[]>([]);
   const [loadingAvailability, setLoadingAvailability] = useState(false);
   const [hasUnpaidAppointments, setHasUnpaidAppointments] = useState(false);
   const [checkingUnpaid, setCheckingUnpaid] = useState(true);
@@ -224,31 +202,23 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
   }, [selectedSpecialty, preselectDoctorId]);
 
   // Fetch doctor availability when doctor is selected
-  const [blockedTimes, setBlockedTimes] = useState<Array<{ start_time: string; end_time: string }>>([]);
+  const [availabilityError, setAvailabilityError] = useState(false);
   useEffect(() => {
-    if (!selectedDoctor) {
-      setAvailability([]);
-      setBlockedTimes([]);
-      setSelectedDate(undefined);
-      setTime("");
-      return;
-    }
-    setLoadingAvailability(true);
+    let cancelled = false;
+    setAvailability([]);
+    setAvailabilityError(false);
     setSelectedDate(undefined);
     setTime("");
-    Promise.all([
-      supabase
-        .from("doctor_availability")
-        .select("day_of_week, start_time, end_time, is_available, slot_duration_minutes")
-        .eq("doctor_id", selectedDoctor)
-        .eq("is_available", true),
-      supabase
-        .rpc("get_doctor_blocked_slots", { _doctor_id: selectedDoctor }),
-    ]).then(([{ data: avail }, { data: blocks }]) => {
-      setAvailability((avail as AvailabilitySlot[]) || []);
-      setBlockedTimes(blocks || []);
-      setLoadingAvailability(false);
+    if (!selectedDoctor) { setLoadingAvailability(false); return; }
+    setLoadingAvailability(true);
+    fetchDoctorSlots(selectedDoctor).then(slots => {
+      if (!cancelled) setAvailability(slots);
+    }).catch(() => {
+      if (!cancelled) setAvailabilityError(true);
+    }).finally(() => {
+      if (!cancelled) setLoadingAvailability(false);
     });
+    return () => { cancelled = true; };
   }, [selectedDoctor]);
 
   // Load doctor's pricing tiers when doctor is selected
@@ -275,62 +245,14 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
 
   const hasMedicalAidTier = doctorTiers.some((t: any) => t.tier_type === "medical_aid");
 
-  // Available days of week (0=Sun in date-fns, but doctor_availability uses 0=Sun too)
-  const availableDaysOfWeek = useMemo(() => {
-    return new Set(availability.map(a => a.day_of_week));
-  }, [availability]);
-
-  // Auto-select today's date if doctor is available today; otherwise next available day
   useEffect(() => {
-    if (availability.length === 0 || selectedDate) return;
-    const today = startOfDay(new Date());
-    for (let i = 0; i < 14; i++) {
-      const candidate = new Date(today);
-      candidate.setDate(today.getDate() + i);
-      if (availableDaysOfWeek.has(getDay(candidate))) {
-        setSelectedDate(candidate);
-        return;
-      }
-    }
-  }, [availability, availableDaysOfWeek, selectedDate]);
+    if (availability.length && !selectedDate) setSelectedDate(startOfDay(new Date(availability[0].start_at)));
+  }, [availability, selectedDate]);
 
-  // Disable dates that are in the past or not on available days
-  const isDateDisabled = (date: Date) => {
-    if (isBefore(date, startOfDay(new Date()))) return true;
-    const dow = getDay(date); // 0=Sun
-    return !availableDaysOfWeek.has(dow);
-  };
-
-  // Generate time slots for selected date
-  const timeSlots = useMemo(() => {
-    if (!selectedDate || availability.length === 0) return [];
-    const dow = getDay(selectedDate);
-    const daySlots = availability.filter(a => a.day_of_week === dow);
-    const slots: string[] = [];
-    for (const s of daySlots) {
-      const duration = s.slot_duration_minutes ?? 30;
-      slots.push(...generateTimeSlots(s.start_time, s.end_time, duration));
-    }
-
-    const now = new Date();
-    const isToday = selectedDate.toDateString() === now.toDateString();
-    const dayStart = startOfDay(selectedDate);
-    const dayEnd = endOfDay(selectedDate);
-    const dayBlocks = blockedTimes
-      .map((b) => ({ s: new Date(b.start_time), e: new Date(b.end_time) }))
-      .filter((b) => b.s <= dayEnd && b.e >= dayStart);
-
-    return [...new Set(slots)]
-      .sort()
-      .filter((slot) => {
-        const [h, m] = slot.split(":").map(Number);
-        const slotTime = new Date(selectedDate);
-        slotTime.setHours(h, m, 0, 0);
-        if (isToday && slotTime <= now) return false;
-        const slotEnd = new Date(slotTime.getTime() + 30 * 60000);
-        return !dayBlocks.some((b) => slotTime < b.e && slotEnd > b.s);
-      });
-  }, [selectedDate, availability, blockedTimes]);
+  const isDateDisabled = (date: Date) => isBefore(date, startOfDay(new Date())) || !slotsOnDate(availability, date).length;
+  const timeSlots = useMemo(() => selectedDate
+    ? slotsOnDate(availability, selectedDate).map(slot => format(new Date(slot.start_at), "HH:mm"))
+    : [], [availability, selectedDate]);
 
   const countries = [...new Set(doctors.map(d => d.profile?.country).filter(Boolean))].sort();
   const cities = [...new Set(doctors.map(d => d.profile?.city).filter(Boolean))].sort();
@@ -368,8 +290,10 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
     }
 
     const selectedDoc = doctors.find(d => d.profile_id === selectedDoctor);
-    const dateStr = format(selectedDate, "yyyy-MM-dd");
-    const scheduledAt = new Date(`${dateStr}T${time}`).toISOString();
+    const chosenSlot = slotsOnDate(availability, selectedDate).find(slot => format(new Date(slot.start_at), "HH:mm") === time);
+    if (!chosenSlot) return;
+    const scheduledAt = chosenSlot.start_at;
+    const slotDuration = (Date.parse(chosenSlot.end_at) - Date.parse(chosenSlot.start_at)) / 60000;
 
     setLoading(true);
 
@@ -391,7 +315,7 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
       doctor_id: selectedDoctor,
       dependent_id: forWhom === "self" ? null : forWhom,
       scheduled_at: scheduledAt,
-      duration_minutes: cardTier?.duration_minutes || 30,
+      duration_minutes: slotDuration,
       reason: reason.trim() || null,
       status: needsPayment ? "awaiting_payment" : "pending",
       payment_method_type: paymentMethodType,
@@ -494,7 +418,7 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
     }).catch((err) => console.error("Email send failed:", err));
 
     setLoading(false);
-    toast({ title: "Appointment booked!", description: `With ${selectedDoc?.profile?.full_name || "doctor"} on ${dateStr}` });
+    toast({ title: "Appointment booked!", description: `With ${selectedDoc?.profile?.full_name || "doctor"} on ${format(selectedDate, "yyyy-MM-dd")}` });
     setSelectedDoctor("");
     setSelectedDate(undefined);
     setTime("");
@@ -823,7 +747,7 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
                 </div>
               ) : availability.length === 0 ? (
                 <div className="rounded-lg border border-border bg-muted/30 p-4 text-center">
-                  <p className="text-sm text-muted-foreground">This doctor hasn't set their availability yet. Please choose a different doctor or try again later.</p>
+                  <p className="text-sm text-muted-foreground">{availabilityError ? "Unable to load availability. Please select the doctor again to retry." : "No available appointments in the next 15 days. Please choose another doctor or check again later."}</p>
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -849,7 +773,7 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
                             Available slots for <span className="text-primary">{format(selectedDate, "EEE, MMM d")}</span>
                           </p>
                           <p className="text-xs text-muted-foreground">
-                            All times in {getTimezoneFromCountry(selectedDoctor ? doctors.find(d => d.profile_id === selectedDoctor)?.profile?.country : null)?.abbreviation || "local"}
+                            Times shown in your local timezone ({Intl.DateTimeFormat().resolvedOptions().timeZone})
                           </p>
                           {timeSlots.length === 0 ? (
                             <p className="text-sm text-muted-foreground">No time slots available for this day.</p>

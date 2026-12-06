@@ -1,4 +1,11 @@
 # Group practice foundation
+## Patient booking and appointment access
+- [x] Review and repair public schedule access without exposing private bookings or blocked-time notes; public blocked times are returned as start/end-only busy ranges, not full rows.
+- [x] Use one server-side available-slot function across directory, profile and booking screens, with country timezone conversion and reservation/appointment conflicts.
+- [x] Add appointment-scoped names/avatars and patient/guardian prescription access and controls; remove whole-profile appointment sharing.
+- [x] Pass non-admin patient/doctor/anon database access and denial tests, 25 regression tests, real public browser checks and simulated patient phone/desktop prescription and slot checks.
+- [ ] Verify a real signed-in patient booking and prescription journey: external unmanaged Supabase does not provide a test sign-in session.
+
 - [x] Configure direct Paystack fee splits with approved doctor/practice recipients; split rule tests passed and direct payments excluded from manual payouts.
 - [ ] Verify a real patient payment and bank settlement: external Supabase sign-in unavailable; independent doctors currently have no Paystack subaccounts.
 - [x] Repair authenticated automatic doctor reminders; scheduled runs and delivery confirmations verified for four incomplete doctors.

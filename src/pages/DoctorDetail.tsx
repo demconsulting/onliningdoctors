@@ -16,6 +16,8 @@ import {
   FileText, ChevronLeft,
 } from "lucide-react";
 import Seo from "@/components/seo/Seo";
+import { fetchDoctorSlots, type DoctorSlot } from "@/lib/doctorSlots";
+import { format } from "date-fns";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -39,13 +41,6 @@ interface DoctorData {
   specialty: { name: string; icon: string | null } | null;
 }
 
-interface Availability {
-  day_of_week: number;
-  start_time: string;
-  end_time: string;
-  is_available: boolean | null;
-}
-
 interface PricingTier {
   id: string;
   name: string;
@@ -66,7 +61,7 @@ interface ConsultationCategory {
 const DoctorDetail = () => {
   const { id } = useParams<{ id: string }>();
   const [doctor, setDoctor] = useState<DoctorData | null>(null);
-  const [availability, setAvailability] = useState<Availability[]>([]);
+  const [availability, setAvailability] = useState<DoctorSlot[]>([]);
   const [tiers, setTiers] = useState<PricingTier[]>([]);
   const [category, setCategory] = useState<ConsultationCategory | null>(null);
   const [loading, setLoading] = useState(true);
@@ -84,12 +79,8 @@ const DoctorDetail = () => {
       if (isUuid && (docRes.data as any)?.slug) {
         window.history.replaceState(null, "", `/doctors/${(docRes.data as any).slug}`);
       }
-      const [availRes, tierRes] = await Promise.all([
-        supabase
-          .from("doctor_availability")
-          .select("day_of_week, start_time, end_time, is_available")
-          .eq("doctor_id", profileId)
-          .order("day_of_week"),
+      const [slots, tierRes] = await Promise.all([
+        fetchDoctorSlots(profileId).catch(() => []),
         supabase
           .from("doctor_pricing_tiers")
           .select("*")
@@ -100,7 +91,7 @@ const DoctorDetail = () => {
       if (docRes.data) {
         const doc = docRes.data as any;
         doc.profile = { full_name: doc.full_name, avatar_url: doc.avatar_url, city: doc.city, country: doc.country };
-        setDoctor(doc as unknown as DoctorData);
+        setDoctor({ ...doc, is_available: !!slots[0] && Date.parse(slots[0].start_at) <= Date.now() + 30 * 60000 } as unknown as DoctorData);
 
         // Fetch consultation category if set
         if (doc.consultation_category_id) {
@@ -112,7 +103,7 @@ const DoctorDetail = () => {
           if (catData) setCategory(catData as ConsultationCategory);
         }
       }
-      if (availRes.data) setAvailability(availRes.data);
+      setAvailability(slots);
       if (tierRes.data) setTiers(tierRes.data);
       setLoading(false);
     };
@@ -311,58 +302,22 @@ const DoctorDetail = () => {
             {/* Availability */}
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2 font-display text-base"><Clock className="h-4 w-4 text-primary" /> Weekly Availability</CardTitle>
+                <CardTitle className="flex items-center gap-2 font-display text-base"><Clock className="h-4 w-4 text-primary" /> Available Appointments</CardTitle>
               </CardHeader>
               <CardContent>
                 {availability.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No schedule set yet.</p>
+                  <p className="text-sm text-muted-foreground">No available appointments in the next 15 days.</p>
                 ) : (
-                  <div className="grid grid-cols-7 gap-1">
-                    {DAYS.map((day, dayIdx) => {
-                      const slots = availability.filter(a => a.day_of_week === dayIdx && a.is_available !== false);
-                      const isToday = new Date().getDay() === dayIdx;
-                      const hasSlots = slots.length > 0;
-                      return (
-                        <div
-                          key={dayIdx}
-                          className={`relative rounded-xl p-2 text-center transition-all ${
-                            isToday
-                              ? "bg-primary/10 ring-2 ring-primary/30"
-                              : hasSlots
-                              ? "bg-muted/50"
-                              : "bg-muted/20 opacity-50"
-                          }`}
-                        >
-                          <p className={`text-[10px] font-semibold uppercase tracking-wider ${
-                            isToday ? "text-primary" : "text-muted-foreground"
-                          }`}>
-                            {day.slice(0, 3)}
-                          </p>
-                          {isToday && (
-                            <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-background" />
-                          )}
-                          {hasSlots ? (
-                            <div className="mt-1.5 space-y-1">
-                              {slots.map((slot, si) => (
-                                <div
-                                  key={si}
-                                  className={`rounded-md px-1 py-1 text-[9px] font-medium leading-tight ${
-                                    isToday
-                                      ? "bg-primary/20 text-primary"
-                                      : "bg-accent/60 text-accent-foreground"
-                                  }`}
-                                >
-                                  {slot.start_time.slice(0, 5)}
-                                  <span className="block text-[8px] opacity-70">–{slot.end_time.slice(0, 5)}</span>
-                                </div>
-                              ))}
-                            </div>
-                          ) : (
-                            <p className="mt-2 text-[9px] text-muted-foreground">Off</p>
-                          )}
-                        </div>
-                      );
-                    })}
+                  <div className="space-y-3">
+                    <p className="text-sm font-medium text-primary">Next: {format(new Date(availability[0].start_at), "EEE, MMM d, h:mm a")}</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {availability.slice(0, 8).map(slot => (
+                        <Link key={slot.start_at} to={`/doctors?book=${doctor.profile_id}&at=${encodeURIComponent(slot.start_at)}`}>
+                          <Button variant="outline" size="sm" className="w-full text-xs">{format(new Date(slot.start_at), "EEE d, h:mm a")}</Button>
+                        </Link>
+                      ))}
+                    </div>
+                    <p className="text-xs text-muted-foreground">Times shown in your local timezone.</p>
                   </div>
                 )}
               </CardContent>

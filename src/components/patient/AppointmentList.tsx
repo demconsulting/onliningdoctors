@@ -12,6 +12,7 @@ import type { User as SupaUser } from "@supabase/supabase-js";
 import { useToast } from "@/hooks/use-toast";
 import ReviewForm from "@/components/reviews/ReviewForm";
 import DocumentSharingToggle from "@/components/patient/DocumentSharingToggle";
+import { loadAppointmentDisplay } from "@/lib/appointmentDisplay";
 
 const PrescriptionView = lazy(() => import("@/components/doctor/PrescriptionView"));
 
@@ -63,7 +64,7 @@ const AppointmentList = ({ user }: AppointmentListProps) => {
     let query = supabase
       .from("appointments")
       .select(
-        "*, payment:payments(amount, currency, status, payment_method, paid_at), doctor:profiles!appointments_doctor_id_fkey(full_name, avatar_url), dependent:dependents!appointments_dependent_id_fkey(full_name, relationship)"
+        "*, payment:payments(amount, currency, status, payment_method, paid_at), dependent:dependents!appointments_dependent_id_fkey(full_name, relationship)"
       )
       .order("scheduled_at", { ascending: false });
 
@@ -86,7 +87,15 @@ const AppointmentList = ({ user }: AppointmentListProps) => {
     if (aptRes.error) {
       setLoadError("Unable to load appointments. Please try again.");
     } else if (aptRes.data) {
-      setAppointments(aptRes.data);
+      try {
+        const displayed = await loadAppointmentDisplay(aptRes.data);
+        const { data: prescriptions, error } = await supabase.from("prescriptions").select("id, appointment_id").in("appointment_id", aptRes.data.map(a => a.id));
+        if (error) throw error;
+        const prescriptionMap = new Map((prescriptions || []).map(rx => [rx.appointment_id, rx.id]));
+        setAppointments(displayed.map(a => ({ ...a, prescriptionId: prescriptionMap.get(a.id) })));
+      } catch {
+        setLoadError("Unable to load appointment details. Please try again.");
+      }
     }
     if (reviewRes.data) {
       setReviewedIds(new Set(reviewRes.data.map((r: any) => r.appointment_id)));
@@ -300,10 +309,10 @@ const AppointmentList = ({ user }: AppointmentListProps) => {
                    );
                  })()}
                 {/* Prescription view for completed appointments */}
-                {apt.status === "completed" && (
+                {apt.prescriptionId && (
                   <div className="mt-2">
                     <Suspense fallback={null}>
-                      <PrescriptionView appointmentId={apt.id} viewAs="patient" />
+                      <PrescriptionView appointmentId={apt.id} prescriptionId={apt.prescriptionId} viewAs="patient" triggerLabel="View prescription" />
                     </Suspense>
                   </div>
                 )}

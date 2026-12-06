@@ -1,3 +1,4 @@
+import { loadAppointmentDisplay } from "@/lib/appointmentDisplay";
 import { lazy, Suspense, useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -66,22 +67,11 @@ const DoctorPrescriptions = ({ user }: DoctorPrescriptionsProps) => {
 
     const rows = (data as any[]) || [];
 
-    // Fetch patient names
-    const patientIds = [...new Set(rows.map(r => r.patient_id))];
-    let profileMap: Record<string, string> = {};
-    if (patientIds.length > 0) {
-      const { data: profiles } = await supabase
-        .from("profiles")
-        .select("id, full_name")
-        .in("id", patientIds);
-      if (profiles) {
-        profiles.forEach((p: any) => { profileMap[p.id] = p.full_name || "Unknown"; });
-      }
-    }
-
+    const displays = await loadAppointmentDisplay(rows.map(r => ({ id: r.appointment_id }))).catch(() => []);
+    const nameMap = new Map<string, string | null | undefined>();
+    displays.forEach(a => nameMap.set(a.id, a.patient.full_name));
     setPrescriptions(rows.map(r => ({
-      ...r,
-      patientName: profileMap[r.patient_id] || "Unknown Patient",
+      ...r, patientName: nameMap.get(r.appointment_id) || "Patient",
     })));
     setLoading(false);
   };

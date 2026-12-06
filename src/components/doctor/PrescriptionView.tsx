@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Loader2, FileText, Download, Eye, Mail, Ban, RotateCcw } from "lucide-react";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
+import { loadAppointmentDisplay } from "@/lib/appointmentDisplay";
 
 interface PrescriptionViewProps {
   appointmentId?: string;
@@ -58,20 +59,11 @@ const PrescriptionView = ({ appointmentId, prescriptionId, viewAs, triggerLabel 
         const rx = data as any;
         setPrescription(rx);
 
-        const [docRes, patRes] = await Promise.all([
-          supabase.from("profiles").select("full_name, phone, city, state, country, address").eq("id", rx.doctor_id).single(),
-          supabase.from("profiles").select("full_name, phone, date_of_birth, gender").eq("id", rx.patient_id).single(),
-        ]);
-        setDoctorProfile(docRes.data);
-        setPatientProfile(patRes.data);
+        const [display] = await loadAppointmentDisplay([{ id: rx.appointment_id }]);
+        const { data: docDetail } = await supabase.rpc("list_public_doctors").eq("profile_id", rx.doctor_id).maybeSingle();
+        setDoctorProfile({ ...docDetail, ...display?.doctor, license_number: docDetail?.hpcsa_number });
+        setPatientProfile(display?.patient);
         setEmailTo("");
-
-        const { data: docDetail } = await supabase
-          .from("doctors")
-          .select("title, license_number, education, practice_name, practice_email, practice_phone, practice_logo_url, practice_signature_url, practice_address, practice_website")
-          .eq("profile_id", rx.doctor_id)
-          .single();
-        if (docDetail) setDoctorProfile((prev: any) => ({ ...prev, ...docDetail }));
 
         // Lookup patient email
         const { data: { user: _u } } = await supabase.auth.getUser();
@@ -83,7 +75,7 @@ const PrescriptionView = ({ appointmentId, prescriptionId, viewAs, triggerLabel 
           const { data: url } = await supabase.storage.from("prescription-assets").createSignedUrl(logoPath, 3600);
           if (url) setLogoSignedUrl(url.signedUrl);
         }
-        const sigPath = (docDetail as any)?.practice_signature_url || rx.doctor_signature_url;
+        const sigPath = rx.doctor_signature_url;
         if (sigPath) {
           const { data: url } = await supabase.storage.from("prescription-assets").createSignedUrl(sigPath, 3600);
           if (url) setSigSignedUrl(url.signedUrl);

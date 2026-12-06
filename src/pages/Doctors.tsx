@@ -14,6 +14,7 @@ import WhatsAppButton from "@/components/doctors/WhatsAppButton";
 import type { Doctor } from "@/components/doctors/DoctorCardNew";
 import { Loader2, Stethoscope } from "lucide-react";
 import Seo from "@/components/seo/Seo";
+import { fetchDoctorSlots, firstDoctorSlot } from "@/lib/doctorSlots";
 
 interface Specialty {
   id: string;
@@ -49,29 +50,20 @@ const Doctors = () => {
       q.or(`city.ilike.%${term}%,suburb.ilike.%${term}%`);
     }
 
-    const [docRes, specRes, availRes] = await Promise.all([
+    const [docRes, specRes, slots] = await Promise.all([
       q,
       supabase.from("specialties").select("*").order("name"),
-      supabase.rpc("list_public_doctor_availability" as any),
+      fetchDoctorSlots().catch(() => []),
     ]);
 
-    const availMap = new Map<string, { is_available_now: boolean; next_available_at: string | null }>();
-    if (availRes.data) {
-      (availRes.data as any[]).forEach((r) =>
-        availMap.set(r.doctor_id, {
-          is_available_now: !!r.is_available_now,
-          next_available_at: r.next_available_at,
-        })
-      );
-    }
     if (docRes.data) {
       const mapped = (docRes.data as any[]).map((d) => {
-        const a = availMap.get(d.profile_id);
+        const next = firstDoctorSlot(slots, d.profile_id);
         return {
           ...d,
           // Override the manual flag with the real-time, calendar-derived value
-          is_available: a?.is_available_now ?? false,
-          next_available_at: a?.next_available_at ?? null,
+          is_available: !!next && Date.parse(next.start_at) <= Date.now() + 30 * 60000,
+          next_available_at: next?.start_at ?? null,
           profile: {
             full_name: d.full_name,
             avatar_url: d.avatar_url,

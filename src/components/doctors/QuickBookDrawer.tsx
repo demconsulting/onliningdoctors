@@ -11,9 +11,10 @@ import { Loader2, CalendarClock, User as UserIcon, ShieldCheck, CreditCard, Hear
 import { useToast } from "@/hooks/use-toast";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { getCurrencySymbol, COUNTRY_CURRENCY } from "@/lib/currency";
-import { format, addDays, startOfDay, isSameDay } from "date-fns";
+import { format, addDays, isSameDay } from "date-fns";
 import { cn } from "@/lib/utils";
 import type { Doctor } from "./DoctorCardNew";
+import { fetchDoctorSlots, type DoctorSlot } from "@/lib/doctorSlots";
 
 interface QuickBookDrawerProps {
   doctor: Doctor | null;
@@ -27,7 +28,7 @@ interface Slot {
   endAt: Date;
 }
 
-const DAYS_HORIZON = 7;
+const DAYS_HORIZON = 15;
 
 const countryCodeFor = (country?: string | null): string | null => {
   if (!country) return null;
@@ -51,8 +52,8 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [availability, setAvailability] = useState<Array<{ day_of_week: number; start_time: string; end_time: string; slot_duration_minutes: number | null }>>([]);
-  const [busy, setBusy] = useState<Array<{ s: Date; e: Date }>>([]);
+  const [availableSlots, setAvailableSlots] = useState<DoctorSlot[]>([]);
+  const [slotError, setSlotError] = useState(false);
   const [dependents, setDependents] = useState<Array<{ id: string; full_name: string; relationship: string }>>([]);
   const [forWhom, setForWhom] = useState<string>("self");
   const [selectedStart, setSelectedStart] = useState<Date | null>(null);
@@ -91,37 +92,21 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
       setUserEmail(user.email ?? null);
       setCheckingAuth(false);
       setLoading(true);
-      const [availRes, busyRes, depsRes] = await Promise.all([
-        supabase
-          .from("doctor_availability")
-          .select("day_of_week,start_time,end_time,slot_duration_minutes,is_available")
-          .eq("doctor_id", doctor.profile_id)
-          .eq("is_available", true),
-        supabase.rpc("get_doctor_blocked_slots" as any, { _doctor_id: doctor.profile_id }),
-        supabase.from("dependents").select("id, full_name, relationship").eq("guardian_id", user.id),
-      ]);
-      // Also pull existing appointments to filter taken slots client-side (best-effort)
-      const { data: appts } = await supabase
-        .from("appointments")
-        .select("scheduled_at,end_time,duration_minutes,status")
-        .eq("doctor_id", doctor.profile_id)
-        .in("status", ["pending", "confirmed", "awaiting_payment"])
-        .gte("scheduled_at", new Date().toISOString());
-      if (cancelled) return;
-      setAvailability((availRes.data as any) || []);
-      const blocked: Array<{ s: Date; e: Date }> = (busyRes.data as any[] || []).map((b) => ({
-        s: new Date(b.start_time), e: new Date(b.end_time),
-      }));
-      const taken: Array<{ s: Date; e: Date }> = (appts || []).map((a: any) => {
-        const s = new Date(a.scheduled_at);
-        const e = a.end_time
-          ? new Date(a.end_time)
-          : new Date(s.getTime() + (a.duration_minutes || 30) * 60000);
-        return { s, e };
-      });
-      setBusy([...blocked, ...taken]);
-      setDependents((depsRes.data as any) || []);
-      setLoading(false);
+      setAvailableSlots([]);
+      setSlotError(false);
+      try {
+        const [slots, depsRes] = await Promise.all([
+          fetchDoctorSlots(doctor.profile_id),
+          supabase.from("dependents").select("id, full_name, relationship").eq("guardian_id", user.id),
+        ]);
+        if (cancelled) return;
+        setAvailableSlots(slots);
+        setDependents(depsRes.data || []);
+      } catch {
+        if (!cancelled) setSlotError(true);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
 
       // Default payment method based on doctor's accepted methods
       const apm = (doctor as any).accepted_payment_method || "both";
@@ -130,33 +115,9 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
     return () => { cancelled = true; };
   }, [open, doctor, defaultAt, navigate, onOpenChange]);
 
-  // Compute upcoming free slots for the next N days
-  const slots: Slot[] = useMemo(() => {
-    if (!availability.length) return [];
-    const out: Slot[] = [];
-    const now = new Date();
-    for (let d = 0; d < DAYS_HORIZON; d++) {
-      const day = addDays(startOfDay(now), d);
-      const dow = day.getDay();
-      const daySlots = availability.filter((a) => a.day_of_week === dow);
-      for (const s of daySlots) {
-        const dur = s.slot_duration_minutes ?? 30;
-        const [sh, sm] = s.start_time.split(":").map(Number);
-        const [eh, em] = s.end_time.split(":").map(Number);
-        const start = new Date(day); start.setHours(sh, sm, 0, 0);
-        const end = new Date(day); end.setHours(eh, em, 0, 0);
-        let cur = new Date(start);
-        while (cur.getTime() + dur * 60000 <= end.getTime()) {
-          const slotEnd = new Date(cur.getTime() + dur * 60000);
-          if (cur > now && !busy.some((b) => cur < b.e && slotEnd > b.s)) {
-            out.push({ startAt: new Date(cur), endAt: slotEnd });
-          }
-          cur = new Date(cur.getTime() + dur * 60000);
-        }
-      }
-    }
-    return out.sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
-  }, [availability, busy]);
+  const slots: Slot[] = useMemo(() => availableSlots.map(slot => ({
+    startAt: new Date(slot.start_at), endAt: new Date(slot.end_at),
+  })), [availableSlots]);
 
   // Preselect the requested slot (if still valid) or the earliest available
   useEffect(() => {
@@ -212,7 +173,9 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
       return;
     }
     setSubmitting(true);
-    const slotEnd = new Date(selectedStart.getTime() + 30 * 60000);
+    const selectedSlot = slots.find(slot => slot.startAt.getTime() === selectedStart.getTime());
+    if (!selectedSlot) { setSubmitting(false); return; }
+    const slotEnd = selectedSlot.endAt;
     // 1. Reserve the slot atomically
     const { data: resId, error: resErr } = await (supabase as any).rpc("reserve_appointment_slot", {
       _doctor_id: doctor.profile_id,
@@ -227,7 +190,7 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
         description: "Please select another available time.",
       });
       // Force slot refresh
-      setBusy((b) => [...b, { s: selectedStart, e: slotEnd }]);
+      setAvailableSlots(await fetchDoctorSlots(doctor.profile_id).catch(() => []));
       setSelectedStart(null);
       return;
     }
@@ -239,7 +202,7 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
       doctor_id: doctor.profile_id,
       dependent_id: forWhom === "self" ? null : forWhom,
       scheduled_at: selectedStart.toISOString(),
-      duration_minutes: 30,
+      duration_minutes: (slotEnd.getTime() - selectedStart.getTime()) / 60000,
       reason: reason.trim() || null,
       status: fee > 0 ? "awaiting_payment" : "pending",
       payment_method_type: "card",
@@ -358,7 +321,7 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
             <div className="rounded-lg border border-border bg-muted/30 p-6 text-center">
               <CalendarClock className="mx-auto mb-2 h-8 w-8 text-muted-foreground/40" />
               <p className="text-sm text-muted-foreground">
-                No appointments currently available in the next {DAYS_HORIZON} days.
+                {slotError ? "Unable to load availability. Please close and retry." : `No appointments currently available in the next ${DAYS_HORIZON} days.`}
               </p>
             </div>
           ) : (

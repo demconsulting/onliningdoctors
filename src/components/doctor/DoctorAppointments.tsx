@@ -15,6 +15,7 @@ import PatientDocuments from "@/components/doctor/PatientDocuments";
 import PatientConsultationHistory from "@/components/call/PatientConsultationHistory";
 import ConsultationOutcomeForm from "@/components/doctor/ConsultationOutcomeForm";
 import { isConsultationHistoryActive } from "@/lib/consultationHistory";
+import { loadAppointmentDisplay } from "@/lib/appointmentDisplay";
 
 const PrescriptionForm = lazy(() => import("@/components/doctor/PrescriptionForm"));
 const PrescriptionView = lazy(() => import("@/components/doctor/PrescriptionView"));
@@ -75,7 +76,7 @@ const DoctorAppointments = ({ user }: DoctorAppointmentsProps) => {
       supabase
         .from("appointments")
         .select(
-          "*, patient:profiles!appointments_patient_id_fkey(full_name, avatar_url, phone), dependent:dependents!appointments_dependent_id_fkey(full_name, relationship, date_of_birth, gender, allergies, chronic_conditions, medical_notes), payment:payments(amount, currency, status, payment_method, paid_at)"
+          "*, dependent:dependents!appointments_dependent_id_fkey(full_name, relationship, date_of_birth, gender, allergies, chronic_conditions, medical_notes), payment:payments(amount, currency, status, payment_method, paid_at)"
         )
         .in("doctor_id", doctorIds)
         .order("scheduled_at", { ascending: false }),
@@ -97,7 +98,11 @@ const DoctorAppointments = ({ user }: DoctorAppointmentsProps) => {
     if (aptRes.error) {
       setLoadError("Unable to load appointments. Please try again.");
     } else if (aptRes.data) {
-      setAppointments(aptRes.data);
+      try {
+        setAppointments(await loadAppointmentDisplay(aptRes.data));
+      } catch {
+        setLoadError("Unable to load appointment details. Please try again.");
+      }
       const notes: Record<string, string> = {};
       aptRes.data.forEach((a: any) => { notes[a.id] = a.notes || ""; });
       setNotesMap(notes);
