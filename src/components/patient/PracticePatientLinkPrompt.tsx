@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -74,10 +75,10 @@ const PracticePatientLinkPrompt = ({ user }: Props) => {
           {matches.map((m) => (
             <div key={m.id} className="rounded-lg border border-border p-3 space-y-2">
               <p className="font-medium text-foreground">
-                {m.practice_name || (m.doctor_name ? `Dr. ${m.doctor_name}` : "Practice record")}
+                {m.practice_name || (m.doctor_name ? formatDoctorName(undefined, m.doctor_name) : "Practice record")}
               </p>
               <p className="text-xs text-muted-foreground">
-                {m.doctor_name && `Dr. ${m.doctor_name} · `}
+                {m.doctor_name && `${formatDoctorName(undefined, m.doctor_name)} · `}
                 {m.date_of_birth_year ? `DOB: ${m.date_of_birth_year}` : ""}
               </p>
               <div className="flex gap-2 pt-1">

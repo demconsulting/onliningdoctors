@@ -1,3 +1,4 @@
+import { formatDoctorName } from "../_shared/doctorName.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -277,7 +278,7 @@ async function executeTool(
       return {
         specialty: specialties[0].name,
         doctors: (doctors || []).map((d: any) => ({
-          name: `${d.title || ""} ${d.profiles?.full_name || "Doctor"}`.trim(),
+          name: formatDoctorName(d.title, d.profiles?.full_name),
           rating: d.rating,
           reviews: d.total_reviews,
           available: d.is_available,
@@ -313,7 +314,7 @@ async function executeTool(
       const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
       return {
-        doctor: `${doctor.title || ""} ${(doctor as any).profiles?.full_name || "Doctor"}`.trim(),
+        doctor: formatDoctorName(doctor.title, (doctor as any).profiles?.full_name),
         isCurrentlyAvailable: doctor.is_available,
         weeklySchedule: (slots || []).map((s: any) => ({
           day: dayNames[s.day_of_week],
@@ -344,7 +345,7 @@ async function executeTool(
         scheduledAt: data.scheduled_at,
         durationMinutes: data.duration_minutes,
         reason: data.reason,
-        doctor: (data as any).profiles?.full_name || "Doctor",
+        doctor: formatDoctorName(undefined, (data as any).profiles?.full_name),
       };
     }
 
@@ -398,7 +399,7 @@ async function executeTool(
           scheduledAt: a.scheduled_at,
           durationMinutes: a.duration_minutes,
           reason: a.reason,
-          doctor: a.profiles?.full_name || "Doctor",
+          doctor: formatDoctorName(undefined, a.profiles?.full_name),
         })),
       };
     }

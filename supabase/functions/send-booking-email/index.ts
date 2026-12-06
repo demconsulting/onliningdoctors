@@ -1,3 +1,4 @@
+import { loadDoctorDisplayName } from "../_shared/doctorDisplayName.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -161,7 +162,7 @@ serve(async (req) => {
     const patientEmail = patientUser.data?.user?.email || "";
     const doctorEmail = doctorUser.data?.user?.email || "";
     const patientName = patientProfile?.full_name || "Patient";
-    const doctorName = doctorProfile?.full_name || "Doctor";
+    const doctorName = await loadDoctorDisplayName(service, appt.doctor_id, doctorProfile?.full_name);
     const { date, time } = fmtDate(appt.scheduled_at);
     const consultationType = "Video Consultation";
     const isVideo = /video/i.test(consultationType);
@@ -192,7 +193,7 @@ serve(async (req) => {
       <p style="margin:0 0 12px;">Hi ${esc(patientName)},</p>
       <p style="margin:0 0 16px;">${isReminder ? "This is a friendly reminder about your upcoming consultation." : "Your consultation has been successfully booked."}</p>
       <table style="width:100%;border-collapse:collapse;margin:8px 0 4px;">
-        ${detailsRow("Doctor", `Dr. ${esc(doctorName)}`)}
+        ${detailsRow("Doctor", `${esc(doctorName)}`)}
         ${detailsRow("Date", esc(date))}
         ${detailsRow("Time", esc(time))}
         ${detailsRow("Type", esc(consultationType))}
@@ -201,7 +202,7 @@ serve(async (req) => {
     `);
 
     const doctorHtml = emailShell(doctorTitle, `
-      <p style="margin:0 0 12px;">Hi Dr. ${esc(doctorName)},</p>
+      <p style="margin:0 0 12px;">Hi ${esc(doctorName)},</p>
       <p style="margin:0 0 16px;">${isReminder ? "You have a consultation starting soon." : "A new appointment has been booked with you."}</p>
       <table style="width:100%;border-collapse:collapse;margin:8px 0 4px;">
         ${detailsRow("Patient", esc(patientName))}
@@ -215,7 +216,7 @@ serve(async (req) => {
 
     // Subjects per spec
     const patientSubject = isReminder
-      ? `Doctors Onlining – Reminder: Appointment with Dr. ${doctorName}`
+      ? `Doctors Onlining – Reminder: Appointment with ${doctorName}`
       : `Doctors Onlining – Appointment Confirmed`;
     const doctorSubject = isReminder
       ? `Doctors Onlining – Reminder: Appointment with ${patientName}`

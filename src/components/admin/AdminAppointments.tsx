@@ -1,3 +1,5 @@
+import { loadDoctorTitles } from "@/lib/doctorTitles";
+import { formatDoctorName } from "@/lib/doctorName";
 import { formatAppTime } from "@/lib/datetime";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -24,11 +26,14 @@ const AdminAppointments = () => {
     // For full admin access, we'd need a security definer function
     supabase
       .from("appointments")
-      .select("*, patient:patient_id(full_name), doctor:doctor_id(full_name)")
+      .select("*, patient:profiles!appointments_patient_id_fkey(full_name), doctor:profiles!appointments_doctor_id_fkey(full_name)")
       .order("scheduled_at", { ascending: false })
       .limit(100)
-      .then(({ data }) => {
-        if (data) setAppointments(data);
+      .then(async ({ data }) => {
+        if (data) {
+          const titles = await loadDoctorTitles([...new Set(data.map(a => a.doctor_id))]);
+          setAppointments(data.map(a => ({ ...a, doctor: { ...a.doctor, full_name: formatDoctorName(titles.get(a.doctor_id), a.doctor?.full_name) } })));
+        }
         setLoading(false);
       });
   }, []);
@@ -58,7 +63,7 @@ const AdminAppointments = () => {
               {appointments.map((a) => (
                 <tr key={a.id} className="text-foreground">
                   <td className="py-2 pr-4">{a.patient?.full_name || "—"}</td>
-                  <td className="py-2 pr-4">{a.doctor?.full_name || "—"}</td>
+                  <td className="py-2 pr-4">{formatDoctorName(undefined, a.doctor?.full_name)}</td>
                   <td className="py-2 pr-4 text-muted-foreground">{formatAppTime(new Date(a.scheduled_at), "MMM d, yyyy h:mm a")}</td>
                   <td className="py-2 pr-4">
                     <Badge variant="outline" className={statusColors[a.status] || ""}>{a.status}</Badge>

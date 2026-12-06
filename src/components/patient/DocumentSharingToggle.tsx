@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Switch } from "@/components/ui/switch";
@@ -43,7 +44,7 @@ const DocumentSharingToggle = ({ patientId, doctorId, appointmentId, doctorName 
         toast({ variant: "destructive", title: "Error", description: error.message });
         return;
       }
-      toast({ title: "Documents shared", description: `Dr. ${doctorName} can now view your documents.` });
+      toast({ title: "Documents shared", description: `${formatDoctorName(undefined, doctorName)} can now view your documents.` });
     } else {
       const { error } = await supabase
         .from("document_sharing")
@@ -56,7 +57,7 @@ const DocumentSharingToggle = ({ patientId, doctorId, appointmentId, doctorName 
         toast({ variant: "destructive", title: "Error", description: error.message });
         return;
       }
-      toast({ title: "Sharing revoked", description: `Dr. ${doctorName} can no longer view your documents.` });
+      toast({ title: "Sharing revoked", description: `${formatDoctorName(undefined, doctorName)} can no longer view your documents.` });
     }
   };
 
@@ -65,7 +66,7 @@ const DocumentSharingToggle = ({ patientId, doctorId, appointmentId, doctorName 
   return (
     <div className="flex items-center gap-2 rounded-md border border-border bg-muted/30 px-3 py-2 text-xs">
       <Shield className="h-3.5 w-3.5 text-primary shrink-0" />
-      <span className="text-muted-foreground">Share documents with Dr. {doctorName}</span>
+      <span className="text-muted-foreground">Share documents with {formatDoctorName(undefined, doctorName)}</span>
       <Switch checked={shared} onCheckedChange={toggle} className="ml-auto scale-90" />
     </div>
   );

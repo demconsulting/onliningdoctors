@@ -11,7 +11,7 @@ describe("appointment display identities", () => {
     const rows = await loadAppointmentDisplay([{ id: "child", doctor_id: "doctor" }, { id: "self", doctor_id: "doctor" }]);
     expect(rows[0].patient.full_name).toBe("Child");
     expect(rows[1].patient.full_name).toBe("Guardian");
-    expect(rows[1].doctor).toEqual({ full_name: "Dr Test", avatar_url: "doctor.png", country: "South Africa" });
+    expect(rows[1].doctor).toEqual({ full_name: "Dr. Test", avatar_url: "doctor.png", country: "South Africa" });
     expect(rpc).toHaveBeenLastCalledWith("get_appointment_display_names", { _appointment_ids: ["child", "self"] });
   });
   it("does not read any profiles for an empty appointment list", async () => {

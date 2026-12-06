@@ -1,3 +1,5 @@
+import { loadDoctorTitles } from "@/lib/doctorTitles";
+import { formatDoctorName } from "@/lib/doctorName";
 import { formatAppTime } from "@/lib/datetime";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,7 +16,9 @@ export default function DoctorSuccessTable() {
   useEffect(() => {
     (async () => {
       const { data } = await supabase.rpc("admin_doctor_success_list" as any);
-      setRows((data as any[]) || []);
+      const list = (data as any[]) || [];
+      const titles = await loadDoctorTitles(list.map(r => r.profile_id));
+      setRows(list.map(r => ({ ...r, full_name: formatDoctorName(titles.get(r.profile_id), r.full_name) })));
       setLoading(false);
     })();
   }, []);
@@ -59,7 +63,7 @@ export default function DoctorSuccessTable() {
             {rows.map((r) => (
               <TableRow key={r.doctor_id}>
                 <TableCell>
-                  <div className="font-medium">{r.full_name}</div>
+                  <div className="font-medium">{formatDoctorName(undefined, r.full_name)}</div>
                   <div className="text-xs text-muted-foreground">{r.email}</div>
                 </TableCell>
                 <TableCell>{fmt(r.registration_date)}</TableCell>

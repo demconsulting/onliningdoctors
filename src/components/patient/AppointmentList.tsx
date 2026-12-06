@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { formatAppTime } from "@/lib/datetime";
 import { lazy, Suspense, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
@@ -227,7 +228,7 @@ const AppointmentList = ({ user }: AppointmentListProps) => {
                   </div>
                   <div>
                     <p className="font-medium text-foreground">
-                      {apt.doctor?.full_name || "Doctor"}
+                      {formatDoctorName(undefined, apt.doctor?.full_name)}
                     </p>
                     {apt.dependent && (
                       <p className="text-xs text-primary mt-0.5">
@@ -324,7 +325,7 @@ const AppointmentList = ({ user }: AppointmentListProps) => {
                     patientId={user.id}
                     doctorId={apt.doctor_id}
                     appointmentId={apt.id}
-                    doctorName={apt.doctor?.full_name || "Doctor"}
+                    doctorName={formatDoctorName(undefined, apt.doctor?.full_name)}
                   />
                 )}
                 {/* Review form for completed, un-reviewed appointments */}
@@ -402,7 +403,7 @@ const AppointmentList = ({ user }: AppointmentListProps) => {
                       </div>
                       <div>
                         <p className="font-medium text-foreground">
-                          {apt.doctor?.full_name || "Doctor"}
+                          {formatDoctorName(undefined, apt.doctor?.full_name)}
                         </p>
                         <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                           <span className="flex items-center gap-1">

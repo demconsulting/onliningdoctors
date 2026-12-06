@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Star, X } from "lucide-react";
@@ -64,7 +65,7 @@ const ReviewPromptBanner = ({ user, onSwitchToAppointments }: ReviewPromptBanner
               <Star className="h-5 w-5 fill-warning text-warning shrink-0" />
               <div className="flex-1">
                 <p className="text-sm font-medium text-foreground">
-                  How was your appointment with {apt.doctor?.full_name || "your doctor"}?
+                  How was your appointment with {formatDoctorName(undefined, apt.doctor?.full_name)}?
                 </p>
                 <p className="text-xs text-muted-foreground">
                   Your feedback helps other patients find the right care.

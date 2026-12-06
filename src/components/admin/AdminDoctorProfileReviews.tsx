@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { formatAppDate, formatAppDateTime } from "@/lib/datetime";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -77,9 +78,9 @@ const AdminDoctorProfileReviews = () => {
     if (doctorIds.length > 0) {
       const [{ data: profs }, { data: docs }] = await Promise.all([
         supabase.from("profiles").select("id, full_name").in("id", doctorIds),
-        supabase.from("doctors").select("profile_id, license_number").in("profile_id", doctorIds),
+        supabase.from("doctors").select("profile_id, title, license_number").in("profile_id", doctorIds),
       ]);
-      const nameMap = new Map((profs || []).map((p: any) => [p.id, p.full_name]));
+      const nameMap = new Map((profs || []).map((p: any) => [p.id, formatDoctorName(docs?.find((d: any) => d.profile_id === p.id)?.title, p.full_name)]));
       const hpcsaMap = new Map((docs || []).map((d: any) => [d.profile_id, d.license_number]));
       rows.forEach(r => {
         r.doctor_name = nameMap.get(r.doctor_id) || "Unknown doctor";

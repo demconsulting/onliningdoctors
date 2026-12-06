@@ -1,3 +1,5 @@
+import { loadDoctorTitles } from "@/lib/doctorTitles";
+import { formatDoctorName } from "@/lib/doctorName";
 import { formatAppTime } from "@/lib/datetime";
 import { formatCurrency } from "@/lib/currency";
 import { csvCell } from "@/lib/csvCell";
@@ -57,8 +59,9 @@ const AdminFeeHistory = () => {
       const ids = [...new Set(list.flatMap((p: any) => [p.doctor_id, p.patient_id]).filter(Boolean))];
       if (ids.length) {
         const { data: profiles } = await supabase.from("profiles").select("id, full_name").in("id", ids as string[]);
+        const titles = await loadDoctorTitles([...new Set(list.map(p => p.doctor_id).filter(Boolean))]);
         const map: Record<string, string> = {};
-        (profiles ?? []).forEach((p: any) => (map[p.id] = p.full_name || "Unknown"));
+        (profiles ?? []).forEach((p: any) => (map[p.id] = titles.has(p.id) ? formatDoctorName(titles.get(p.id), p.full_name) : p.full_name || "Unknown"));
         setNames(map);
       }
       setLoading(false);

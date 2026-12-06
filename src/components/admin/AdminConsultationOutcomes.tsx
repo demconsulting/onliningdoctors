@@ -1,3 +1,5 @@
+import { loadDoctorTitles } from "@/lib/doctorTitles";
+import { formatDoctorName } from "@/lib/doctorName";
 import { formatAppTime } from "@/lib/datetime";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,10 +16,15 @@ const AdminConsultationOutcomes = () => {
     const fetch = async () => {
       const { data } = await supabase
         .from("consultation_outcomes")
-        .select("*, doctor:doctor_id(full_name)")
+        .select("*")
         .eq("admin_attention_required", true)
         .order("created_at", { ascending: false });
-      if (data) setOutcomes(data);
+      if (data) {
+        const titles = await loadDoctorTitles([...new Set(data.map(o => o.doctor_id))]);
+        const { data: profiles } = await supabase.from("profiles").select("id, full_name").in("id", data.map(o => o.doctor_id));
+        const names = new Map((profiles ?? []).map(p => [p.id, p.full_name]));
+        setOutcomes(data.map(o => ({ ...o, doctor: { full_name: formatDoctorName(titles.get(o.doctor_id), names.get(o.doctor_id)) } })));
+      }
       setLoading(false);
     };
     fetch();
@@ -40,7 +47,7 @@ const AdminConsultationOutcomes = () => {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 text-warning" />
-                <span className="text-sm font-medium text-foreground">Dr. {o.doctor?.full_name || "Unknown"}</span>
+                <span className="text-sm font-medium text-foreground">{formatDoctorName(undefined, o.doctor?.full_name)}</span>
               </div>
               <span className="text-xs text-muted-foreground">{formatAppTime(new Date(o.created_at), "MMM d, yyyy")}</span>
             </div>

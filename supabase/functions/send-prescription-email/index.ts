@@ -1,3 +1,4 @@
+import { loadDoctorDisplayName } from "../_shared/doctorDisplayName.ts";
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const corsHeaders = {
@@ -84,12 +85,13 @@ Deno.serve(async (req) => {
       ? `${baseUrl}/verify-prescription?token=${encodeURIComponent(rx!.verification_token)}`
       : `${baseUrl}/dashboard`;
 
-    const doctorName = escapeHtml(doctor?.full_name || '');
+    const displayDoctorName = await loadDoctorDisplayName(supabase, rx!.doctor_id, doctor?.full_name);
+    const doctorName = escapeHtml(displayDoctorName);
     const rxNumber = escapeHtml(rx!.prescription_number || '');
 
     const html = `
       <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto">
-        <h2>Your Prescription from Dr. ${doctorName}</h2>
+        <h2>Your Prescription from ${doctorName}</h2>
         <p>Prescription number: <strong>${rxNumber}</strong></p>
         <p>Issued on ${new Date(rx!.created_at).toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Johannesburg" })}.</p>
         <p>You can view and download your prescription securely here:</p>
@@ -104,7 +106,7 @@ Deno.serve(async (req) => {
       body: JSON.stringify({
         from: 'Doctors Onlining <assist@doctorsonlining.com>',
         to: [recipient],
-        subject: `Prescription ${rx!.prescription_number} from Dr. ${doctor?.full_name || ''}`,
+        subject: `Prescription ${rx!.prescription_number} from ${displayDoctorName}`,
         html,
       }),
     });

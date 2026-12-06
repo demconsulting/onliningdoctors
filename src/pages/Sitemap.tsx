@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,6 +11,7 @@ interface DoctorEntry {
   slug?: string | null;
   profile_id: string;
   full_name: string | null;
+  title?: string | null;
   specialty?: { name: string | null } | null;
 }
 
@@ -115,7 +117,7 @@ const Sitemap = () => {
                     to={`/doctors/${d.slug || d.profile_id}`}
                     className="text-primary hover:underline"
                   >
-                    {d.full_name || "Doctor"}
+                    {formatDoctorName(d.title, d.full_name)}
                   </Link>
                   {d.specialty?.name && (
                     <span className="ml-1 text-sm text-muted-foreground">

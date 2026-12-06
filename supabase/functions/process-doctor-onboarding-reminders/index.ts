@@ -1,3 +1,5 @@
+import { formatDoctorName } from "../_shared/doctorName.ts";
+import { substituteDoctorName } from "../_shared/doctorDisplayName.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
@@ -22,7 +24,7 @@ function escapeHtml(s: string) {
 }
 
 function render(template: string, vars: Record<string, string>): string {
-  return template.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? "");
+  return substituteDoctorName(template, vars.doctor_name ?? "Doctor").replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? "");
 }
 
 serve(async (req) => {
@@ -72,7 +74,7 @@ serve(async (req) => {
     // Unverified doctors (still onboarding)
     const { data: doctors, error: doctorsError } = await service
       .from("doctors")
-      .select("id, profile_id, license_document_path, id_document_path, consultation_fee, created_at, is_verified, is_suspended, profile:profiles!doctors_profile_id_fkey(full_name, avatar_url)");
+      .select("id, profile_id, title, license_document_path, id_document_path, consultation_fee, created_at, is_verified, is_suspended, profile:profiles!doctors_profile_id_fkey(full_name, avatar_url)");
     if (doctorsError) throw new Error("Could not load doctors");
 
     if (!doctors?.length) {
@@ -114,7 +116,7 @@ serve(async (req) => {
       if (userError) { failed++; continue; }
       const email = userData?.user?.email;
       if (!email) continue;
-      const fullName = d.profile?.full_name || "Doctor";
+      const fullName = formatDoctorName(d.title, d.profile?.full_name);
 
         const vars = {
           doctor_name: fullName,

@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { formatAppDate, formatAppDateTime } from "@/lib/datetime";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -92,7 +93,7 @@ const AdminDoctorReminderCenter = () => {
   const load = async () => {
     setLoading(true);
     const [docsRes, logsRes, remindersRes, availRes] = await Promise.all([
-      supabase.from("doctors").select("profile_id, created_at, is_verified, is_suspended, id_document_path, license_document_path, consultation_fee, is_founding_doctor, founding_status, profile:profiles!doctors_profile_id_fkey(full_name, avatar_url)").order("created_at", { ascending: false }).limit(500),
+      supabase.from("doctors").select("profile_id, title, created_at, is_verified, is_suspended, id_document_path, license_document_path, consultation_fee, is_founding_doctor, founding_status, profile:profiles!doctors_profile_id_fkey(full_name, avatar_url)").order("created_at", { ascending: false }).limit(500),
       supabase.from("doctor_onboarding_email_log").select("*").order("sent_at", { ascending: false }).limit(500),
       supabase.from("doctor_onboarding_reminders").select("id, name, subject, body").order("delay_minutes"),
       supabase.from("doctor_availability").select("doctor_id, start_time, end_time").eq("is_available", true),
@@ -117,7 +118,7 @@ const AdminDoctorReminderCenter = () => {
 
     const rows: DoctorRow[] = (docsRes.data || []).map((d: any) => ({
       profile_id: d.profile_id,
-      full_name: d.profile?.full_name || "Unnamed",
+      full_name: formatDoctorName(d.title, d.profile?.full_name),
       email: emailMap[d.profile_id] || "",
       created_at: d.created_at,
       is_verified: d.is_verified,

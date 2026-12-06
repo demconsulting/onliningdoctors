@@ -1,3 +1,4 @@
+import { formatDoctorName } from "../_shared/doctorName.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -59,7 +60,7 @@ serve(async (req) => {
 
     for (const r of recipients) {
       if (!r.email) continue;
-      const personalized = html.replace(/\{\{name\}\}/g, escapeHtml(r.name || "Doctor"));
+      const personalized = html.replace(/(?:(?:Assoc\.?\s+Prof\.?|Prof\.?|Dr\.?)\s+)?\{\{name\}\}/gi, () => escapeHtml(formatDoctorName(undefined, r.name)));
       const wrapped = `<div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #0f172a;">${personalized}<p style="color:#6b7280;font-size:12px;margin-top:32px;">— Doctors Onlining Recruitment Team</p></div>`;
       try {
         const res = await fetch("https://api.resend.com/emails", {

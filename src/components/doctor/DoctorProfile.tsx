@@ -1,3 +1,4 @@
+import { normalizeDoctorName } from "@/lib/doctorName";
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -206,12 +207,15 @@ const DoctorProfile = ({ user }: DoctorProfileProps) => {
       return;
     }
 
+    const normalizedName = normalizeDoctorName(doctor.title, profile.full_name);
+    setProfile(previous => ({ ...previous, full_name: normalizedName.full_name }));
+    setDoctor(previous => ({ ...previous, title: normalizedName.title }));
     setSaving(true);
 
     // Build review-field changes (only when changed vs original)
     const reviewChanges: Array<{ field: string; oldV: any; newV: any }> = [];
     const newReviewSnapshot: Record<string, any> = {
-      full_name: profile.full_name || "",
+      full_name: normalizedName.full_name,
       license_number: doctor.license_number || "",
       specialty_id: doctor.specialty_id || "",
       education: doctor.education || "",
@@ -235,7 +239,7 @@ const DoctorProfile = ({ user }: DoctorProfileProps) => {
 
     const [profileRes, doctorRes] = await Promise.all([
       supabase.from("profiles").update(profilePayload).eq("id", user.id),
-      supabase.from("doctors").update(autoDoctor as any).eq("profile_id", user.id),
+      supabase.from("doctors").update({ ...autoDoctor, title: normalizedName.title } as any).eq("profile_id", user.id),
     ]);
 
     let reviewError: any = null;
@@ -305,7 +309,7 @@ const DoctorProfile = ({ user }: DoctorProfileProps) => {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label>Full Name</Label>
-              <Input value={profile.full_name} onChange={(e) => setProfile({ ...profile, full_name: e.target.value })} />
+              <Input placeholder="Name and surname, without Dr" value={profile.full_name} onChange={(e) => setProfile({ ...profile, full_name: e.target.value })} />
             </div>
             <div className="space-y-2">
               <Label>Email (registered)</Label>

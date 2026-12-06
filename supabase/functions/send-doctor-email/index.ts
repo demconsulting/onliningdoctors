@@ -1,3 +1,4 @@
+import { loadDoctorDisplayName } from "../_shared/doctorDisplayName.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -97,7 +98,7 @@ serve(async (req) => {
       .eq("id", doctorProfileId)
       .single();
 
-    const doctorName = profile?.full_name || "Doctor";
+    const doctorName = await loadDoctorDisplayName(serviceClient, doctorProfileId, profile?.full_name);
     const doctorEmail = userData.user.email;
     const safeName = escapeHtml(doctorName);
 

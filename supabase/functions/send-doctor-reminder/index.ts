@@ -1,3 +1,4 @@
+import { loadDoctorDisplayName, substituteDoctorName } from "../_shared/doctorDisplayName.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -13,7 +14,7 @@ function escapeHtml(s: string) {
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 function render(template: string, vars: Record<string, string>): string {
-  return template.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? "");
+  return substituteDoctorName(template, vars.doctor_name ?? "Doctor").replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? "");
 }
 
 serve(async (req) => {
@@ -98,7 +99,7 @@ serve(async (req) => {
         service.from("doctor_availability").select("start_time, end_time").eq("doctor_id", doctorProfileId).eq("is_available", true),
       ]);
       if (availabilityError) throw new Error("Could not check doctor scheduling");
-      doctorName = profile?.full_name || "Doctor";
+      doctorName = await loadDoctorDisplayName(service, doctorProfileId, profile?.full_name);
       if (!recipient) recipient = userData?.user?.email || "";
 
       const missing: string[] = [];

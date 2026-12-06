@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -74,10 +75,10 @@ const ResourceManager = ({ def }: { def: ResourceDef }) => {
         setProjects((data ?? []).map((p) => ({ id: p.id, label: p.name })));
       }
       if (needsDoctors) {
-        const { data } = await supabase.from("doctors").select("id, profiles:profile_id(full_name)").limit(500);
+        const { data } = await supabase.from("doctors").select("id, title, profiles:profile_id(full_name)").limit(500);
         setDoctors((data ?? []).map((d) => ({
           id: d.id,
-          label: (d as unknown as { profiles?: { full_name?: string } }).profiles?.full_name || d.id.slice(0, 8),
+          label: formatDoctorName(d.title, (d as unknown as { profiles?: { full_name?: string } }).profiles?.full_name),
         })));
       }
     };

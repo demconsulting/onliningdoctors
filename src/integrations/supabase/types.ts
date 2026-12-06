@@ -7925,6 +7925,13 @@ export type Database = {
         Args: { patch: Json; reference: string }
         Returns: Json
       }
+      normalize_doctor_name: {
+        Args: { _full_name: string; _title: string }
+        Returns: {
+          full_name: string
+          title: string
+        }[]
+      }
       owns_doctor_record: {
         Args: { _doctor_id: string; _user_id: string }
         Returns: boolean

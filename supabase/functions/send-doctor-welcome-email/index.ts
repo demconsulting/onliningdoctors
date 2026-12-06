@@ -1,3 +1,4 @@
+import { loadDoctorDisplayName } from "../_shared/doctorDisplayName.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -90,11 +91,11 @@ serve(async (req) => {
 
     const { data: profile } = await service.from("profiles")
       .select("full_name").eq("id", doctorProfileId).maybeSingle();
-    const name = escapeHtml(profile?.full_name || "Doctor");
+    const name = escapeHtml(await loadDoctorDisplayName(service, doctorProfileId, profile?.full_name));
 
     const subject = "Welcome to Doctors Onlining";
     const html = `<div style="font-family:Inter,Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;color:#0f172a;">
-      <h2 style="color:#0d9488;margin:0 0 12px;">Welcome to Doctors Onlining, Dr ${name}</h2>
+      <h2 style="color:#0d9488;margin:0 0 12px;">Welcome to Doctors Onlining, ${name}</h2>
       <p>Thank you for registering. To activate your account and start consulting, please complete your onboarding:</p>
       <ul style="line-height:1.8;">
         <li>Upload your ID copy</li>

@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { formatAppTime } from "@/lib/datetime";
 import { formatCurrency } from "@/lib/currency";
 import { useCallback, useEffect, useState } from "react";
@@ -38,7 +39,7 @@ const CommissionsPanel = ({ prospects }: Props) => {
 
   const nameOf = (id: string) => {
     const p = prospects.find((x) => x.id === id);
-    return p ? `${p.title || ""} ${p.first_name} ${p.last_name}`.trim() : "—";
+    return p ? formatDoctorName(p.title, `${p.first_name} ${p.last_name}`) : "—";
   };
 
   const save = async () => {
@@ -128,7 +129,7 @@ const CommissionsPanel = ({ prospects }: Props) => {
                 <SelectTrigger><SelectValue placeholder="Select prospect" /></SelectTrigger>
                 <SelectContent>
                   {prospects.filter((p) => !String(p.id).startsWith("doctor:")).map((p) => (
-                    <SelectItem key={p.id} value={p.id}>{p.first_name} {p.last_name}</SelectItem>
+                    <SelectItem key={p.id} value={p.id}>{formatDoctorName(p.title, `${p.first_name} ${p.last_name}`)}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>

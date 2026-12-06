@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { formatAppDateTime } from "@/lib/datetime";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -169,7 +170,7 @@ const AdminDoctorVerification = () => {
         body: { doctorProfileId: d.profile_id, verified: true },
       });
       if (error) throw error;
-      toast({ title: "Verification email resent", description: `Sent to ${d.profile?.full_name || "doctor"}.` });
+      toast({ title: "Verification email resent", description: `Sent to ${formatDoctorName(d.title, d.profile?.full_name)}.` });
     } catch (emailErr: any) {
       console.error("Email resend failed:", emailErr);
       toast({ variant: "destructive", title: "Failed to resend email", description: emailErr?.message });
@@ -205,7 +206,7 @@ const AdminDoctorVerification = () => {
       link: "/doctor",
     });
 
-    toast({ title: "Doctor suspended", description: `${doctor.profile?.full_name} has been suspended.` });
+    toast({ title: "Doctor suspended", description: `${formatDoctorName(doctor.title, doctor.profile?.full_name)} has been suspended.` });
     setSuspendDialog(null);
     setSuspendReason("");
     setUpdating(null);
@@ -234,7 +235,7 @@ const AdminDoctorVerification = () => {
       link: "/doctor",
     });
 
-    toast({ title: "Doctor reinstated", description: `${doctor.profile?.full_name} has been reinstated.` });
+    toast({ title: "Doctor reinstated", description: `${formatDoctorName(doctor.title, doctor.profile?.full_name)} has been reinstated.` });
     setUpdating(null);
     fetchDoctors();
   };
@@ -288,7 +289,7 @@ const AdminDoctorVerification = () => {
         />
         <div className="flex flex-col gap-1">
           <span className="flex items-center gap-2">
-            {d.profile?.full_name || "—"}
+            {formatDoctorName(d.title, d.profile?.full_name)}
             {d.is_founding_doctor && (
               <Badge className="gap-1 bg-gradient-to-r from-primary to-accent text-primary-foreground border-0 text-[10px]">
                 <Crown className="h-3 w-3" /> Founding Doctor
@@ -323,7 +324,7 @@ const AdminDoctorVerification = () => {
             <>
               <span className="flex items-center gap-1"><FileText className="h-3 w-3 text-muted-foreground" />{d.license_number}</span>
               {d.license_document_path && (
-                <Button size="sm" variant="ghost" className="h-6 px-2 gap-1 text-xs" onClick={() => viewDoc(d.license_document_path!, `HPCSA Document — ${d.profile?.full_name || "Doctor"}`)}>
+                <Button size="sm" variant="ghost" className="h-6 px-2 gap-1 text-xs" onClick={() => viewDoc(d.license_document_path!, `HPCSA Document — ${formatDoctorName(d.title, d.profile?.full_name)}`)}>
                   <Eye className="h-3 w-3" /> HPCSA
                 </Button>
               )}
@@ -335,7 +336,7 @@ const AdminDoctorVerification = () => {
       </td>
       <td className="py-3 pr-4">
         {d.id_document_path ? (
-          <Button size="sm" variant="ghost" className="h-6 px-2 gap-1 text-xs" onClick={() => viewDoc(d.id_document_path!, `ID Copy — ${d.profile?.full_name || "Doctor"}`)}>
+          <Button size="sm" variant="ghost" className="h-6 px-2 gap-1 text-xs" onClick={() => viewDoc(d.id_document_path!, `ID Copy — ${formatDoctorName(d.title, d.profile?.full_name)}`)}>
             <Eye className="h-3 w-3" /> ID Copy
           </Button>
         ) : (
@@ -426,7 +427,7 @@ const AdminDoctorVerification = () => {
                 <tbody className="divide-y divide-border">
                   {pending.map((d) => (
                     <tr key={`progress-${d.id}`}>
-                      <td className="py-2 pr-4 font-medium">{d.profile?.full_name || "—"}</td>
+                      <td className="py-2 pr-4 font-medium">{formatDoctorName(d.title, d.profile?.full_name)}</td>
                       <td className="py-2 pr-2 text-center"><div className="flex justify-center"><StatusIcon ok={!!d.id_document_path} /></div></td>
                       <td className="py-2 pr-2 text-center"><div className="flex justify-center"><StatusIcon ok={!!d.license_document_path} /></div></td>
                       <td className="py-2 pr-2 text-center"><div className="flex justify-center"><StatusIcon ok={!!d.profile?.avatar_url} /></div></td>
@@ -593,7 +594,7 @@ const AdminDoctorVerification = () => {
                 <tbody className="divide-y divide-border">
                   {suspended.map((d) => (
                     <tr key={d.id} className="text-foreground">
-                      <td className="py-3 pr-4 font-medium">{d.profile?.full_name || "—"}</td>
+                      <td className="py-3 pr-4 font-medium">{formatDoctorName(d.title, d.profile?.full_name)}</td>
                       <td className="py-3 pr-4">{d.title || "—"}</td>
                       <td className="py-3 pr-4">
                         <Badge variant="outline" className="gap-1">
@@ -626,7 +627,7 @@ const AdminDoctorVerification = () => {
       <Dialog open={!!suspendDialog} onOpenChange={(open) => { if (!open) setSuspendDialog(null); }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Suspend {suspendDialog?.doctor.profile?.full_name}</DialogTitle>
+            <DialogTitle>Suspend {formatDoctorName(suspendDialog?.doctor.title, suspendDialog?.doctor.profile?.full_name)}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">

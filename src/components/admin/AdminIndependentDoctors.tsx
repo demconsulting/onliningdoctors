@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,6 +14,7 @@ import { functionErrorMessage } from "@/lib/functionError";
 
 interface IndependentDoctor {
   profile_id: string;
+  title?: string | null;
   license_number: string | null;
   bhf_number: string | null;
   bank_name: string | null;
@@ -40,7 +42,7 @@ const AdminIndependentDoctors = () => {
     setLoading(true);
     const { data, error } = await supabase
       .from("doctors")
-      .select("profile_id, license_number, bhf_number, bank_name, account_name, account_number, paystack_subaccount_code, is_payout_verified, is_verified, payout_bank_validated_at")
+      .select("profile_id, title, license_number, bhf_number, bank_name, account_name, account_number, paystack_subaccount_code, is_payout_verified, is_verified, payout_bank_validated_at")
       .eq("practice_type", "independent")
       .order("created_at", { ascending: false });
 
@@ -63,7 +65,7 @@ const AdminIndependentDoctors = () => {
       const nameById = new Map((profiles || []).map((p) => [p.id, p.full_name]));
       const optionsById = new Map(optionRows.map((row) => [row.doctorId, row.options]));
       rows.forEach((d) => {
-        d.full_name = nameById.get(d.profile_id) ?? null;
+        d.full_name = formatDoctorName(d.title, nameById.get(d.profile_id));
         d.bookingOptions = optionsById.get(d.profile_id);
       });
     }

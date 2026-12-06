@@ -20,3 +20,6 @@
 
 - Fee explanations read the effective active plan via get_my_fee_settings (founding priority); Paystack previews use calculateDirectSettlement because the main account bears gateway charges, while historical transaction snapshots remain authoritative.
 - Display every stored UTC instant through src/lib/datetime (Africa/Johannesburg, labelled SAST); slots are generated server-side every 30 minutes aligned to :00/:30 so booking, directory, calendar, emails and prescriptions agree.
+
+- Doctor-name normalization and formatDoctorName live in supabase/functions/_shared/doctorName.ts, re-exported by src/lib/doctorName.ts; use this pure implementation in web and email code so titles appear once. Database triggers normalize future doctor registrations and approved name changes without changing patient names.
+- src/lib/doctorTitles.ts resolves saved titles with the existing authorized client for admin presentation; never widen profile or doctor permissions for name formatting.

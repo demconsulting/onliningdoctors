@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -206,7 +207,7 @@ const PrescriptionSettings = ({ user }: Props) => {
                     {logoSigned && <img src={logoSigned} alt="Logo" className="h-16 w-auto object-contain" />}
                     <div>
                       {data.practice_name && <h2 className="text-lg font-bold">{data.practice_name}</h2>}
-                      <p className="text-base font-semibold">{title} {fullName}</p>
+                      <p className="text-base font-semibold">{formatDoctorName(title, fullName)}</p>
                       {data.education && <p className="text-xs text-gray-600">{data.education}</p>}
                       {data.license_number && <p className="text-xs text-gray-500">HPCSA: {data.license_number}</p>}
                       {data.practice_address && <p className="text-xs text-gray-500 whitespace-pre-line">{data.practice_address}</p>}
@@ -220,7 +221,7 @@ const PrescriptionSettings = ({ user }: Props) => {
                 <p className="text-xs text-muted-foreground mt-6">— Patient & medication content appears here —</p>
                 <div className="border-t border-gray-200 mt-10 pt-4">
                   {sigSigned && <img src={sigSigned} alt="Signature" className="h-12 w-auto object-contain mb-1" />}
-                  <p className="text-sm font-semibold">{title} {fullName}</p>
+                  <p className="text-sm font-semibold">{formatDoctorName(title, fullName)}</p>
                   <p className="text-xs text-gray-500">Authorized Prescriber · HPCSA {data.license_number || "—"}</p>
                 </div>
               </div>

@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { useMemo, useState } from "react";
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from "@dnd-kit/core";
 import { Badge } from "@/components/ui/badge";
@@ -21,7 +22,7 @@ const Card = ({ p, onOpen }: { p: any; onOpen: (p: any) => void }) => {
       onClick={() => onOpen(p)}
       className={`rounded-md border bg-card p-2.5 text-left text-xs shadow-sm cursor-grab active:cursor-grabbing hover:border-primary/50 transition ${isDragging ? "opacity-40" : ""}`}
     >
-      <p className="font-semibold text-sm">{p.title || ""} {p.first_name} {p.last_name}</p>
+      <p className="font-semibold text-sm">{formatDoctorName(p.title, `${p.first_name} ${p.last_name}`)}</p>
       {p.specialty && <p className="text-muted-foreground">{p.specialty}</p>}
       {(p.city || p.province) && <p className="text-muted-foreground">{[p.city, p.province].filter(Boolean).join(", ")}</p>}
       <div className="flex gap-1.5 mt-1.5 text-muted-foreground">

@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { formatAppTime } from "@/lib/datetime";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -194,7 +195,7 @@ const PrescriptionView = ({ appointmentId, prescriptionId, viewAs, triggerLabel 
                 <div>
                   {doctorProfile?.practice_name && <h2 className="text-lg font-bold text-gray-900 mb-0.5">{doctorProfile.practice_name}</h2>}
                   <p className="text-base font-semibold text-gray-800">
-                    {doctorProfile?.title || "Dr."} {doctorProfile?.full_name || ""}
+                    {formatDoctorName(doctorProfile?.title, doctorProfile?.full_name)}
                   </p>
                   {doctorProfile?.education && <p className="text-xs text-gray-600">{doctorProfile.education}</p>}
                   {doctorProfile?.license_number && <p className="text-xs text-gray-500">HPCSA: {doctorProfile.license_number}</p>}
@@ -312,7 +313,7 @@ const PrescriptionView = ({ appointmentId, prescriptionId, viewAs, triggerLabel 
               <div className="flex-1">
                 {sigSignedUrl && <img src={sigSignedUrl} alt="Signature" className="h-12 w-auto object-contain mb-1" crossOrigin="anonymous" />}
                 <div className="border-t border-gray-400 pt-1 min-w-[200px]">
-                  <p className="text-sm font-semibold">{doctorProfile?.title || "Dr."} {doctorProfile?.full_name || ""}</p>
+                  <p className="text-sm font-semibold">{formatDoctorName(doctorProfile?.title, doctorProfile?.full_name)}</p>
                   <p className="text-xs text-gray-500">{doctorProfile?.education || ""}</p>
                   <p className="text-xs text-gray-500">HPCSA: {doctorProfile?.license_number || "—"}</p>
                 </div>

@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { useEffect, useState, lazy, Suspense } from "react";
 import { hasDoctorAccount } from "@/lib/doctorAccount";
 import { useNavigate } from "react-router-dom";
@@ -42,6 +43,7 @@ const DoctorDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [isDoctor, setIsDoctor] = useState(false);
   const [activeTab, setActiveTab] = useState("dashboard");
+  const [doctorDisplayName, setDoctorDisplayName] = useState("Doctor");
   const [doctorCountry, setDoctorCountry] = useState<string | null>(null);
   const navigate = useNavigate();
 
@@ -67,7 +69,7 @@ const DoctorDashboard = () => {
       // Ensure doctor record exists
       const { data: doctorRecord } = await supabase
         .from("doctors")
-        .select("id")
+        .select("id, title")
         .eq("profile_id", session.user.id)
         .single();
 
@@ -79,10 +81,11 @@ const DoctorDashboard = () => {
       // Fetch doctor's country from profile
       const { data: profileData } = await supabase
         .from("profiles")
-        .select("country")
+        .select("country, full_name")
         .eq("id", session.user.id)
         .single();
 
+      setDoctorDisplayName(formatDoctorName(doctorRecord?.title, profileData?.full_name));
       if (profileData?.country) {
         setDoctorCountry(profileData.country);
       }
@@ -115,7 +118,7 @@ const DoctorDashboard = () => {
       <main className="container mx-auto flex-1 px-4 py-8">
         <div className="mb-6">
           <h1 className="font-display text-3xl font-bold text-foreground">Doctor Dashboard</h1>
-          <p className="text-muted-foreground">Welcome back, {user.user_metadata?.full_name || user.email}</p>
+          <p className="text-muted-foreground">Welcome back, {doctorDisplayName}</p>
         </div>
 
         <PracticeDashboardCard userId={user.id} />

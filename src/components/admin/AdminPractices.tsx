@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -239,7 +240,7 @@ const AdminPractices = () => {
           </div>
           <div>
             <span className="text-muted-foreground block text-xs uppercase tracking-wide">Owner / HPCSA</span>
-            {practice.owner_doctor_name} — {practice.owner_hpcsa_number || "—"}
+            {formatDoctorName(undefined, practice.owner_doctor_name)} — {practice.owner_hpcsa_number || "—"}
           </div>
           <div>
             <span className="text-muted-foreground block text-xs uppercase tracking-wide">Payout</span>
@@ -327,7 +328,7 @@ const AdminPractices = () => {
               </div>
               <div>
                 <Label className="text-muted-foreground text-xs uppercase">Owner</Label>
-                <p>{selected?.owner_doctor_name}</p>
+                <p>{formatDoctorName(undefined, selected?.owner_doctor_name)}</p>
               </div>
               <div>
                 <Label className="text-muted-foreground text-xs uppercase">HPCSA Number</Label>

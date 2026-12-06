@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { appDateKey, appRelativeDay, formatAppTime } from "@/lib/datetime";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
@@ -260,7 +261,7 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
 
   if (!doctor) return null;
   const name = doctor.profile?.full_name || "Doctor";
-  const displayName = `${doctor.title ? `${doctor.title} ` : "Dr. "}${name}`;
+  const displayName = formatDoctorName(doctor.title, name);
 
   const summaryLabel = selectedStart
     ? `${appRelativeDay(selectedStart)}, ${formatAppTime(selectedStart, "HH:mm")}`

@@ -1,3 +1,4 @@
+import { formatDoctorName } from "../_shared/doctorName.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { buildDirectSplit, isDirectSettlement } from "./split.ts";
@@ -419,7 +420,7 @@ serve(async (req) => {
       const customFields = [
         { display_name: "Consultation ID", variable_name: "consultation_id", value: appointment_id },
         ...(payout?.doctor_name
-          ? [{ display_name: "Doctor", variable_name: "doctor_name", value: payout.doctor_name }]
+          ? [{ display_name: "Doctor", variable_name: "doctor_name", value: formatDoctorName(undefined, payout.doctor_name) }]
           : []),
         ...(payout?.hpcsa_number
           ? [{ display_name: "HPCSA Number", variable_name: "hpcsa_number", value: payout.hpcsa_number }]
@@ -454,7 +455,7 @@ serve(async (req) => {
             appointment_id,
             consultation_id: appointment_id,
             doctor_id,
-            doctor_name: payout?.doctor_name ?? null,
+            doctor_name: payout?.doctor_name ? formatDoctorName(undefined, payout.doctor_name) : null,
             hpcsa_number: payout?.hpcsa_number ?? null,
             practice_number: payout?.practice_number ?? null,
             bhf_number: payout?.bhf_number ?? null,

@@ -1,3 +1,5 @@
+import { loadDoctorTitles } from "@/lib/doctorTitles";
+import { formatDoctorName } from "@/lib/doctorName";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -16,7 +18,9 @@ export default function FirstConsultationTracker() {
   useEffect(() => {
     (async () => {
       const { data } = await supabase.rpc("admin_first_consultation_pending" as any);
-      setRows((data as any[]) || []);
+      const list = (data as any[]) || [];
+      const titles = await loadDoctorTitles(list.map(r => r.profile_id));
+      setRows(list.map(r => ({ ...r, full_name: formatDoctorName(titles.get(r.profile_id), r.full_name) })));
       setLoading(false);
     })();
   }, []);
@@ -25,9 +29,9 @@ export default function FirstConsultationTracker() {
     if (!r.email) { toast({ title: "No email on file", variant: "destructive" }); return; }
     const { error } = await supabase.functions.invoke("send-recruitment-email", {
       body: {
-        recipients: [{ email: r.email, name: r.full_name }],
+        recipients: [{ email: r.email, name: formatDoctorName(undefined, r.full_name) }],
         subject: "Ready to see your first patient?",
-        html: `<p>Hi ${r.full_name},</p><p>You're verified on Doctors Onlining! Set your availability to start receiving consultation requests.</p>`,
+        html: `<p>Hi ${formatDoctorName(undefined, r.full_name)},</p><p>You're verified on Doctors Onlining! Set your availability to start receiving consultation requests.</p>`,
         templateKey: "first_consult_followup",
       },
     });
@@ -67,7 +71,7 @@ export default function FirstConsultationTracker() {
             {rows.map((r) => (
               <TableRow key={r.profile_id}>
                 <TableCell>
-                  <div className="font-medium">{r.full_name}</div>
+                  <div className="font-medium">{formatDoctorName(undefined, r.full_name)}</div>
                   <div className="text-xs text-muted-foreground">{r.email}</div>
                 </TableCell>
                 <TableCell>{r.days_since_verified}</TableCell>

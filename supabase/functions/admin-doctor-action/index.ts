@@ -1,3 +1,4 @@
+import { formatDoctorName } from "../_shared/doctorName.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -116,7 +117,7 @@ serve(async (req) => {
         record_id: doctor_id,
         details: {
           reason: reason || "Doctor application rejected",
-          doctor_name: doctorInfo?.profile?.full_name || "Unknown",
+          doctor_name: formatDoctorName(doctorInfo?.title, doctorInfo?.profile?.full_name),
           doctor_country: doctorInfo?.profile?.country || null,
         },
       });

@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { formatCurrency } from "@/lib/currency";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -36,6 +37,7 @@ interface PracticeDoctor {
   practice_approval_status: string | null;
   license_number: string | null;
   full_name?: string | null;
+  title?: string | null;
 }
 
 const zar = (v: number) => formatCurrency(v, "ZAR");
@@ -67,15 +69,15 @@ const PracticeDashboard = () => {
     const [{ data: bank }, { data: earn }, { data: docs }] = await Promise.all([
       supabase.rpc("get_practice_banking", { _practice_id: practice.id }),
       supabase.rpc("practice_doctor_earnings", { _practice_id: practice.id }),
-      supabase.from("doctors").select("profile_id, practice_approval_status, license_number").eq("practice_id", practice.id),
+      supabase.from("doctors").select("profile_id, title, practice_approval_status, license_number").eq("practice_id", practice.id),
     ]);
     setBanking((Array.isArray(bank) ? bank[0] : bank) as Banking | null);
-    setEarnings((earn || []) as Earning[]);
+    setEarnings((earn || []).map(e => ({ ...e, doctor_name: formatDoctorName(docs?.find(d => d.profile_id === e.doctor_id)?.title, e.doctor_name) })) as Earning[]);
     const rows = (docs || []) as PracticeDoctor[];
     if (rows.length) {
       const { data: profiles } = await supabase.from("profiles").select("id, full_name").in("id", rows.map((r) => r.profile_id));
       const byId = new Map((profiles || []).map((p) => [p.id, p.full_name]));
-      rows.forEach((r) => { r.full_name = byId.get(r.profile_id) ?? null; });
+      rows.forEach((r) => { r.full_name = formatDoctorName(r.title, byId.get(r.profile_id)); });
     }
     setDoctors(rows);
   }, [practice]);
@@ -171,7 +173,7 @@ const PracticeDashboard = () => {
                   className={`flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm ${d.practice_approval_status !== "approved" ? "border-primary/40 bg-primary/5" : "border-border"}`}
                 >
                   <div>
-                    <div className="font-medium">{d.full_name || "Unnamed doctor"}</div>
+                    <div className="font-medium">{formatDoctorName(undefined, d.full_name)}</div>
                     <div className="text-xs text-muted-foreground">HPCSA {d.license_number || "—"}</div>
                   </div>
                   <div className="flex items-center gap-2">
@@ -230,7 +232,7 @@ const PracticeDashboard = () => {
               <TableBody>
                 {(isManager ? earnings : myEarning ? [myEarning] : []).map((e) => (
                   <TableRow key={e.doctor_id}>
-                    <TableCell>{e.doctor_name || "—"}</TableCell>
+                    <TableCell>{formatDoctorName(undefined, e.doctor_name)}</TableCell>
                     <TableCell className="text-right">{e.consultations}</TableCell>
                     <TableCell className="text-right">{zar(Number(e.gross))}</TableCell>
                     <TableCell className="text-right">{zar(Number(e.platform_fee))}</TableCell>

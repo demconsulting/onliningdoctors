@@ -1,3 +1,5 @@
+import { loadDoctorTitles } from "@/lib/doctorTitles";
+import { formatDoctorName } from "@/lib/doctorName";
 import { formatAppTime } from "@/lib/datetime";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -21,10 +23,14 @@ const AdminReviews = () => {
     // Admin can see patient identity internally
     const { data } = await supabase
       .from("reviews")
-      .select("*, patient:patient_id(full_name), doctor:doctor_id(full_name)")
+      .select("*")
       .order("created_at", { ascending: false });
     if (data) {
-      setReviews(data);
+      const titles = await loadDoctorTitles([...new Set(data.map(r => r.doctor_id))]);
+      const ids = [...new Set(data.flatMap(r => [r.doctor_id, r.patient_id]))];
+      const { data: profiles } = await supabase.from("profiles").select("id, full_name").in("id", ids);
+      const names = new Map((profiles ?? []).map(p => [p.id, p.full_name]));
+      setReviews(data.map(r => ({ ...r, patient: { full_name: names.get(r.patient_id) }, doctor: { full_name: formatDoctorName(titles.get(r.doctor_id), names.get(r.doctor_id)) } })));
       const notes: Record<string, string> = {};
       data.forEach((r: any) => { notes[r.id] = r.admin_notes || ""; });
       setAdminNotes(notes);
@@ -162,7 +168,7 @@ const AdminReviews = () => {
             {/* Admin-only: patient identity (never shown publicly) */}
             <div className="rounded-md bg-muted/50 p-2 text-xs text-muted-foreground border border-border">
               <span className="font-medium text-foreground">🔒 Internal:</span>{" "}
-              Patient: {r.patient?.full_name || "Unknown"} → Dr. {r.doctor?.full_name || "Unknown"}
+              Patient: {r.patient?.full_name || "Unknown"} → {formatDoctorName(undefined, r.doctor?.full_name)}
             </div>
 
             <div className="pt-1 space-y-1">

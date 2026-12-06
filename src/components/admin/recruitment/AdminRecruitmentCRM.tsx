@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { formatAppTime } from "@/lib/datetime";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -120,7 +121,7 @@ const AdminRecruitmentCRM = () => {
   const openEdit = (p: any) => { setEditing(p); setDialogOpen(true); };
   const openPipelineItem = (p: any) => {
     if (p.__source === "doctor") {
-      toast({ title: `${p.title || "Dr."} ${p.first_name} ${p.last_name}`, description: p.notes || "Registered doctor" });
+      toast({ title: formatDoctorName(p.title, `${p.first_name} ${p.last_name}`), description: p.notes || "Registered doctor" });
       return;
     }
     openEdit(p);
@@ -156,7 +157,7 @@ const AdminRecruitmentCRM = () => {
   const sendBulk = async () => {
     const recipients = prospects
       .filter(p => bulkSelected.has(p.id) && p.email)
-      .map(p => ({ email: p.email, name: p.first_name, prospectId: p.id }));
+      .map(p => ({ email: p.email, name: formatDoctorName(p.title, `${p.first_name} ${p.last_name}`), prospectId: p.id }));
     if (!recipients.length) { toast({ title: "No recipients with email selected", variant: "destructive" }); return; }
     setSendingBulk(true);
     const { error } = await supabase.functions.invoke("send-recruitment-email", {
@@ -303,7 +304,7 @@ const AdminRecruitmentCRM = () => {
                       <div key={t.id} className="flex justify-between items-center rounded border border-destructive/30 bg-destructive/5 p-2 text-sm">
                         <div>
                           <span className="font-medium">{t.title}</span>
-                          {p && <span className="text-muted-foreground"> — {p.first_name} {p.last_name}</span>}
+                          {p && <span className="text-muted-foreground"> — {formatDoctorName(p.title, `${p.first_name} ${p.last_name}`)}</span>}
                         </div>
                         <span className="text-xs text-muted-foreground">{formatAppTime(new Date(t.due_date), "PP")}</span>
                       </div>
@@ -352,7 +353,7 @@ const AdminRecruitmentCRM = () => {
                     <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">No prospects.</TableCell></TableRow>
                     ) : filtered.map(p => (
                     <TableRow key={p.id} className="cursor-pointer hover:bg-muted/30" onClick={() => openPipelineItem(p)}>
-                      <TableCell className="font-medium">{p.title || ""} {p.first_name} {p.last_name}</TableCell>
+                      <TableCell className="font-medium">{formatDoctorName(p.title, `${p.first_name} ${p.last_name}`)}</TableCell>
                       <TableCell>{p.specialty || "—"}</TableCell>
                       <TableCell>{[p.city, p.province].filter(Boolean).join(", ") || "—"}</TableCell>
                       <TableCell>
@@ -390,7 +391,7 @@ const AdminRecruitmentCRM = () => {
                             <Badge variant="outline" className="text-xs capitalize">{t.task_type}</Badge>
                             <Badge variant={t.priority === "high" || t.priority === "urgent" ? "destructive" : "secondary"} className="text-xs">{t.priority}</Badge>
                             {overdue && <Badge variant="destructive" className="text-xs">Overdue</Badge>}
-                            {p && <Button size="sm" variant="link" className="h-auto p-0 text-xs" onClick={() => openEdit(p)}>→ {p.first_name} {p.last_name}</Button>}
+                            {p && <Button size="sm" variant="link" className="h-auto p-0 text-xs" onClick={() => openEdit(p)}>→ {formatDoctorName(p.title, `${p.first_name} ${p.last_name}`)}</Button>}
                           </div>
                           {t.due_date && <p className="text-xs text-muted-foreground">{formatAppTime(new Date(t.due_date), "PPp")}</p>}
                         </div>
@@ -496,7 +497,7 @@ const AdminRecruitmentCRM = () => {
                 {prospects.filter(p => p.email).map(p => (
                   <label key={p.id} className="flex items-center gap-2 p-2 text-sm cursor-pointer hover:bg-muted/30">
                     <Checkbox checked={bulkSelected.has(p.id)} onCheckedChange={() => toggleBulk(p.id)} />
-                    <span className="flex-1">{p.first_name} {p.last_name} <span className="text-muted-foreground">— {p.email}</span></span>
+                    <span className="flex-1">{formatDoctorName(p.title, `${p.first_name} ${p.last_name}`)} <span className="text-muted-foreground">— {p.email}</span></span>
                     <Badge variant="outline" className="text-xs">{stageLabel(p.stage)}</Badge>
                   </label>
                 ))}

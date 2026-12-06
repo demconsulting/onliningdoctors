@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { formatAppTime } from "@/lib/datetime";
 import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
@@ -147,7 +148,7 @@ const DoctorDetail = () => {
   const name = doctor.profile?.full_name || "Doctor";
   const booking = bookingOptionsFromDoctor(doctor);
   const initials = name.split(" ").map(n => n[0]).join("").slice(0, 2).toUpperCase();
-  const displayName = /^dr\.?\s/i.test(name) ? name : `${doctor.title || "Dr."} ${name}`;
+  const displayName = formatDoctorName(doctor.title, name);
   const specialtyName = doctor.specialty?.name || "General Practitioner";
   const seoTitle = `${displayName} – ${specialtyName} | Book Online Consultation on Doctors Onlining`;
   const hpcsa = doctor.hpcsa_number?.trim() || "";

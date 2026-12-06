@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { formatAppTime } from "@/lib/datetime";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -87,9 +88,9 @@ const ProspectDialog = ({ open, onOpenChange, prospect, onSaved }: Props) => {
     if (t) {
       setEmailSubject(t.emailSubject);
       setEmailBody(t.emailBody);
-      setWhatsappMsg(t.whatsapp.replace(/\{\{name\}\}/g, form.first_name || "Doctor"));
+      setWhatsappMsg(t.whatsapp.replace(/(?:(?:Dr\.?|Prof\.?|Assoc\.?\s+Prof\.?)\s+)?\{\{name\}\}/gi, () => formatDoctorName(form.title, `${form.first_name} ${form.last_name}`)));
     }
-  }, [tplKey, form.first_name]);
+  }, [tplKey, form.first_name, form.last_name, form.title]);
 
   const loadHistory = async (id: string) => {
     setLoadingHistory(true);
@@ -137,7 +138,7 @@ const ProspectDialog = ({ open, onOpenChange, prospect, onSaved }: Props) => {
     setSending(true);
     const { data, error } = await supabase.functions.invoke("send-recruitment-email", {
       body: {
-        recipients: [{ email: form.email, name: form.first_name, prospectId: prospect?.id }],
+        recipients: [{ email: form.email, name: formatDoctorName(form.title, `${form.first_name} ${form.last_name}`), prospectId: prospect?.id }],
         subject: emailSubject,
         html: emailBody,
         templateKey: tplKey,
@@ -211,7 +212,7 @@ const ProspectDialog = ({ open, onOpenChange, prospect, onSaved }: Props) => {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{isEdit ? `${form.title || ""} ${form.first_name} ${form.last_name}`.trim() : "New Prospect"}</DialogTitle>
+          <DialogTitle>{isEdit ? formatDoctorName(form.title, `${form.first_name} ${form.last_name}`) : "New Prospect"}</DialogTitle>
         </DialogHeader>
 
         <Tabs value={tab} onValueChange={setTab}>

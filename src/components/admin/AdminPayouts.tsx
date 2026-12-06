@@ -1,3 +1,5 @@
+import { loadDoctorTitles } from "@/lib/doctorTitles";
+import { formatDoctorName } from "@/lib/doctorName";
 import { formatAppTime } from "@/lib/datetime";
 import { formatCurrency } from "@/lib/currency";
 import { useState, useEffect, useMemo } from "react";
@@ -61,8 +63,9 @@ const AdminPayouts = () => {
           .select("id, full_name")
           .in("id", ids);
         if (profiles) {
+          const titles = await loadDoctorTitles(ids);
           const map: Record<string, string> = {};
-          profiles.forEach((p) => (map[p.id] = p.full_name || "Unknown"));
+          profiles.forEach((p) => (map[p.id] = formatDoctorName(titles.get(p.id), p.full_name)));
           setDoctors(map);
         }
       }

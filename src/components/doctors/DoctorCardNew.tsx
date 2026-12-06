@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { appRelativeDay, formatAppTime } from "@/lib/datetime";
 import { Link } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
@@ -45,7 +46,7 @@ interface DoctorCardNewProps {
 
 const DoctorCardNew = ({ doctor, onBookNextAvailable }: DoctorCardNewProps) => {
   const name = doctor.profile?.full_name || "Doctor";
-  const displayName = `${doctor.title ? `${doctor.title} ` : "Dr. "}${name}`;
+  const displayName = formatDoctorName(doctor.title, name);
   const booking = bookingOptionsFromDoctor(doctor);
   const isAvailable = booking.bookable && !!doctor.is_available;
   const nextAvailableLabel = formatNextAvailable(doctor.next_available_at);

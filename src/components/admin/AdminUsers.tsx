@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { formatAppDate, formatAppDateTime } from "@/lib/datetime";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -62,9 +63,12 @@ const AdminUsers = () => {
     const [profilesRes, rolesRes, doctorsRes] = await Promise.all([
       supabase.from("profiles").select(PROFILE_COLUMNS).order("created_at", { ascending: false }),
       supabase.from("user_roles").select("*"),
-      supabase.from("doctors").select("id, profile_id, is_suspended, suspension_reason, practice_type, practice_id, practice_approval_status, license_number, bhf_number, is_founding_doctor, paystack_subaccount_code"),
+      supabase.from("doctors").select("id, profile_id, title, is_suspended, suspension_reason, practice_type, practice_id, practice_approval_status, license_number, bhf_number, is_founding_doctor, paystack_subaccount_code"),
     ]);
-    if (profilesRes.data) setProfiles(profilesRes.data);
+    if (profilesRes.data) setProfiles(profilesRes.data.map(p => {
+      const doctor = doctorsRes.data?.find(d => d.profile_id === p.id);
+      return doctor ? { ...p, full_name: formatDoctorName(doctor.title, p.full_name) } : p;
+    }));
     if (rolesRes.data) setRoles(rolesRes.data);
     if (doctorsRes.data) setDoctors(doctorsRes.data);
 

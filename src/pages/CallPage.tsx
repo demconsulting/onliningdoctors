@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -81,7 +82,7 @@ const CallPage = () => {
 
       const [display] = await loadAppointmentDisplay([{ id: appointmentId }]);
       const name = display?.patient.full_name || "Patient";
-      const docLabel = display?.doctor.full_name || "Doctor";
+      const docLabel = formatDoctorName(undefined, display?.doctor.full_name);
       setPatientName(name);
       setLocalName(uid === apt.doctor_id ? docLabel : name);
       setRemoteName(uid === apt.doctor_id ? name : docLabel);

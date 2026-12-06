@@ -1,3 +1,4 @@
+import { formatDoctorName } from "../_shared/doctorName.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -38,7 +39,7 @@ Deno.serve(async (req) => {
     // Get all verified doctors in South Africa
     const { data: doctors, error } = await supabase
       .from("doctors")
-      .select("profile_id, profile:profiles!doctors_profile_id_fkey(full_name, country)")
+      .select("profile_id, title, profile:profiles!doctors_profile_id_fkey(full_name, country)")
       .eq("is_verified", true);
 
     if (error) throw error;
@@ -70,7 +71,7 @@ Deno.serve(async (req) => {
     }
 
     for (const doc of saDoctors) {
-      const name = (doc as any).profile?.full_name || "Doctor";
+      const name = formatDoctorName(doc.title, (doc as any).profile?.full_name);
       await supabase.from("notifications").insert({
         user_id: doc.profile_id,
         title: "License Renewal Reminder",

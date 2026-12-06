@@ -1,3 +1,4 @@
+import { normalizeDoctorName } from "@/lib/doctorName";
 import { useState } from "react";
 import logoSrc from "@/assets/logo.png";
 import { Link, useNavigate } from "react-router-dom";
@@ -52,10 +53,10 @@ const DoctorSignup = () => {
       password,
       options: {
         data: {
-          full_name: fullName,
+          full_name: normalizeDoctorName(title, fullName).full_name,
           signup_as_doctor: "true",
           license_number: licenseNumber,
-          title,
+          title: normalizeDoctorName(title, fullName).title,
           country,
         },
         emailRedirectTo: window.location.origin,
@@ -93,7 +94,7 @@ const DoctorSignup = () => {
             <form onSubmit={handleSignup} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="name">Full Name</Label>
-                <Input id="name" placeholder="Dr. Jane Smith" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+                <Input id="name" placeholder="Name and surname, without Dr" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="title">Title</Label>

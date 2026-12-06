@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { formatAppTime } from "@/lib/datetime";
 import { formatCurrency } from "@/lib/currency";
 import { useEffect, useState, useCallback, useMemo } from "react";
@@ -58,7 +59,7 @@ const AdminFoundingDoctors = () => {
     if (ids.size > 0) {
       const { data: profs } = await supabase.from("profiles").select("id, full_name, country").in("id", Array.from(ids));
       const map: Record<string, any> = {};
-      (profs || []).forEach((p) => { map[p.id] = p; });
+      (profs || []).forEach((p) => { map[p.id] = { ...p, full_name: formatDoctorName(doctorsRes.data?.find((d: any) => d.profile_id === p.id)?.title, p.full_name) }; });
       setProfiles(map);
     }
     setLoading(false);
@@ -187,7 +188,7 @@ const AdminFoundingDoctors = () => {
                     <div key={a.id} className="rounded-lg border p-4 space-y-2">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                          <p className="font-semibold">{profiles[a.doctor_id]?.full_name || a.doctor_id}</p>
+                          <p className="font-semibold">{formatDoctorName(undefined, profiles[a.doctor_id]?.full_name)}</p>
                           <p className="text-xs text-muted-foreground">{a.specialty} • {a.years_experience ?? "?"} yrs experience • {formatAppTime(new Date(a.created_at), "PP")}</p>
                         </div>
                         <div className="flex gap-2">
@@ -217,7 +218,7 @@ const AdminFoundingDoctors = () => {
                   <TableBody>
                     {waitlist.map((a) => (
                       <TableRow key={a.id}>
-                        <TableCell>{profiles[a.doctor_id]?.full_name || a.doctor_id}</TableCell>
+                        <TableCell>{formatDoctorName(undefined, profiles[a.doctor_id]?.full_name)}</TableCell>
                         <TableCell>{a.specialty}</TableCell>
                         <TableCell>{formatAppTime(new Date(a.created_at), "PP")}</TableCell>
                         <TableCell><Button size="sm" onClick={() => approve(a)} disabled={remaining <= 0}>Promote</Button></TableCell>
@@ -278,7 +279,7 @@ const AdminFoundingDoctors = () => {
 
       <DigitalServicesDialog
         doctorProfileId={servicesFor}
-        doctorName={servicesFor ? profiles[servicesFor]?.full_name : undefined}
+        doctorName={servicesFor ? formatDoctorName(undefined, profiles[servicesFor]?.full_name) : undefined}
         onClose={() => setServicesFor(null)}
       />
 

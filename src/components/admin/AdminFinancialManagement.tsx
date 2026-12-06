@@ -1,3 +1,5 @@
+import { loadDoctorTitles } from "@/lib/doctorTitles";
+import { formatDoctorName } from "@/lib/doctorName";
 import { formatAppTime } from "@/lib/datetime";
 import { formatCurrency } from "@/lib/currency";
 import { csvCell } from "@/lib/csvCell";
@@ -200,9 +202,10 @@ const AdminFinancialManagement = () => {
     ].filter(Boolean))];
     if (ids.length) {
       const { data: profiles } = await supabase.from("profiles").select("id, full_name").in("id", ids);
+      const titles = await loadDoctorTitles(ids);
       const map: Record<string, string> = {};
       const pmap: Record<string, string> = {};
-      (profiles || []).forEach((pr: any) => { map[pr.id] = pr.full_name || "Unknown"; pmap[pr.id] = pr.full_name || "Unknown"; });
+      (profiles || []).forEach((pr: any) => { map[pr.id] = formatDoctorName(titles.get(pr.id), pr.full_name); pmap[pr.id] = formatDoctorName(titles.get(pr.id), pr.full_name); });
       setDoctorNames(map);
       setPatientNames(pmap);
     }

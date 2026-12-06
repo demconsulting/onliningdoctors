@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
@@ -120,7 +121,7 @@ const PracticeTeam = () => {
 
   const removeMember = async (m: PracticeMember) => {
     if (m.role === "owner") { toast.error("Cannot remove the owner"); return; }
-    if (!confirm(`Remove ${m.full_name}?`)) return;
+    if (!confirm(`Remove ${m.role === "doctor" ? formatDoctorName(undefined, m.full_name) : m.full_name}?`)) return;
     const { error } = await supabase.from("practice_members").delete().eq("id", m.id);
     if (error) { toast.error(error.message); return; }
     toast.success("Removed");
@@ -248,7 +249,7 @@ const PracticeTeam = () => {
                 {members.map((m) => (
                   <TableRow key={m.id}>
                     <TableCell className="font-medium">
-                      {m.full_name}
+                      {m.role === "doctor" ? formatDoctorName(undefined, m.full_name) : m.full_name}
                       {m.role === "doctor" && m.hpcsa_number && (
                         <div className="text-xs text-muted-foreground">HPCSA: {m.hpcsa_number}</div>
                       )}

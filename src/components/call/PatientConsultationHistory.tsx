@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { formatAppTime } from "@/lib/datetime";
 import { useEffect, useState } from "react";
 import { format } from "date-fns";
@@ -109,7 +110,7 @@ export default function PatientConsultationHistory({ appointmentId }: { appointm
             <article key={consultation.appointment_id} className="space-y-3 border-t border-border pt-3">
               <header>
                 <p className="font-medium text-foreground">{formatAppTime(new Date(consultation.scheduled_at), "d MMM yyyy, HH:mm")}</p>
-                <p className="text-xs text-muted-foreground">{consultation.doctor_name ? `Dr. ${consultation.doctor_name}` : "Doctor"}</p>
+                <p className="text-xs text-muted-foreground">{consultation.doctor_name ? formatDoctorName(undefined, consultation.doctor_name) : "Doctor"}</p>
               </header>
               {consultation.reason && <p><span className="font-medium">Reason: </span>{consultation.reason}</p>}
               {consultation.notes && <div><p className="font-medium">Clinical notes</p><p className="whitespace-pre-wrap text-muted-foreground">{consultation.notes}</p></div>}

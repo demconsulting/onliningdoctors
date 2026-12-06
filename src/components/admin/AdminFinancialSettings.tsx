@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { formatCurrency } from "@/lib/currency";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -51,7 +52,7 @@ const AdminFinancialSettings = () => {
     setLoading(true);
     const [plansRes, docsRes] = await Promise.all([
       supabase.from("platform_fee_settings").select("*").order("is_default", { ascending: false }).order("name"),
-      supabase.from("doctors").select("id, profile_id, fee_settings_id, profiles:profile_id(full_name)").eq("is_verified", true).order("created_at", { ascending: false }).limit(200),
+      supabase.from("doctors").select("id, profile_id, title, fee_settings_id, profiles:profile_id(full_name)").eq("is_verified", true).order("created_at", { ascending: false }).limit(200),
     ]);
     setPlans((plansRes.data as any) || []);
     setDoctors((docsRes.data as any) || []);
@@ -161,7 +162,7 @@ const AdminFinancialSettings = () => {
           {doctors.length === 0 && <p className="text-sm text-muted-foreground">No verified doctors yet.</p>}
           {doctors.map((d) => (
             <div key={d.id} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
-              <span className="text-sm font-medium truncate">{d.profiles?.full_name || "Unnamed doctor"}</span>
+              <span className="text-sm font-medium truncate">{formatDoctorName(d.title, d.profiles?.full_name)}</span>
               <Select
                 value={d.fee_settings_id || "__default__"}
                 onValueChange={(v) => setDoctorPlan(d.id, v === "__default__" ? null : v)}

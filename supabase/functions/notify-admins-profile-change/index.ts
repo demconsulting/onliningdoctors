@@ -1,3 +1,4 @@
+import { loadDoctorDisplayName } from "../_shared/doctorDisplayName.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -105,7 +106,7 @@ serve(async (req) => {
       });
     }
 
-    const doctorName = profile?.full_name || "A doctor";
+    const doctorName = await loadDoctorDisplayName(service, doctorId, profile?.full_name);
     const hpcsa = doctorRow?.license_number || "—";
     const submittedAt = new Date().toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg" });
     const fieldList = (changedFields as string[])

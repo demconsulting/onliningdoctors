@@ -1,3 +1,4 @@
+import { formatDoctorName } from "@/lib/doctorName";
 import { formatAppTime, toZonedWallClock, APP_TIME_ZONE_LABEL } from "@/lib/datetime";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { Link } from "react-router-dom";
@@ -414,7 +415,7 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
       title: "Appointment booked!",
       description: payDirectlyToPractice
         ? `${activeMedicalAid?.status === "private_requested" ? "Pay the consultation fee" : "Pay the co-payment"} directly to the practice.`
-        : `With ${selectedDoc?.profile?.full_name || "doctor"} on ${format(selectedDate, "yyyy-MM-dd")}`,
+        : `With ${formatDoctorName(selectedDoc?.title, selectedDoc?.profile?.full_name)} on ${format(selectedDate, "yyyy-MM-dd")}`,
     });
     setSelectedDoctor("");
     setSelectedDate(undefined);
@@ -612,7 +613,7 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId }: BookAppointmentP
                               )}
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-2">
-                                  <p className="text-sm font-semibold text-foreground truncate">{doc.title || "Dr."} {name}</p>
+                                  <p className="text-sm font-semibold text-foreground truncate">{formatDoctorName(doc.title, name)}</p>
                                   <Badge variant={docBooking.bookable ? "outline" : "secondary"} className="text-[10px]">{publicBookingLabel(docBooking.status)}</Badge>
                                   {isSelected && <Check className="h-4 w-4 text-primary shrink-0" />}
                                 </div>
