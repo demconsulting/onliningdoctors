@@ -18,6 +18,7 @@ import FoundingBenefitsCard from "@/components/doctor/FoundingBenefitsCard";
 import FoundingApplicationDialog from "@/components/doctor/FoundingApplicationDialog";
 import { useFoundingSlots } from "@/hooks/useFoundingSlots";
 import { Crown } from "lucide-react";
+import { resolveFeeSettings } from "@/lib/feeCalculator";
 import { PROFILE_COLUMNS } from "@/lib/profileColumns";
 
 interface Props {
@@ -79,9 +80,7 @@ const DoctorOverview = ({ user, doctorCountry, onNavigateTab }: Props) => {
       // Founding doctor extras
       const doc: any = docRes.data;
       if (doc?.is_founding_doctor && doc?.founding_pricing_plan_id) {
-        const { data: planRows } = await (supabase as any).rpc("get_fee_plan_summary", { _plan_id: doc.founding_pricing_plan_id });
-        const planRow = Array.isArray(planRows) ? planRows[0] : planRows;
-        setFoundingPlan(planRow);
+        setFoundingPlan(await resolveFeeSettings(user.id));
       }
       const { data: appRow } = await supabase.from("founding_doctor_applications" as any)
         .select("status, created_at").eq("doctor_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle();

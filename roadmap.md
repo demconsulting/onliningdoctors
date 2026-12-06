@@ -45,3 +45,8 @@
 - [x] Show history automatically during consultations and keep dependent records separate; uploaded documents still require explicit sharing.
 - [x] Verify access boundaries with rollback-only database checks and 34 passing app tests; synthetic phone/desktop displays and access removal passed with no runtime errors. Real signed-in consultation checks remain unavailable for external unmanaged Supabase.
 - [x] Check full doctor-dashboard appointment lists and consultation routes with three synthetic patients in light/dark themes at 390px/1280px widths; inspect every prior consultation, medicine and prescription, open each patient's prescription form, switch chat, and confirm completion removes history. Corrected floating-help obstruction, dark warning contrast and clipped phone call controls; 34 tests pass. Real-account end-to-end verification remains unavailable for external unmanaged Supabase.
+
+## Wallet fee transparency
+- [x] Report active default/founding plans and Paystack gateway payer before changes.
+- [x] Restore requested fixed bands and 3% gateway estimate without changing settlement routing or historical payments.
+- [x] Replace fee examples and founding labels with active-plan calculations; 84 tests pass and simulated standard/founding Wallet checks passed. Real signed-in checks unavailable for user-managed Supabase.

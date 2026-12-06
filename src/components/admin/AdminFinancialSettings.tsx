@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Loader2, Plus, Trash2, Star, DollarSign, Calculator } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { calculateFees, getPlatformFeeTiers, type FeeSettings, type PlatformFeeTier } from "@/lib/feeCalculator";
+import { calculateDirectSettlement, getPlatformFeeTiers, type FeeSettings, type PlatformFeeTier } from "@/lib/feeCalculator";
 import RecalcProcessingFees from "./RecalcProcessingFees";
 
 const BLANK: Omit<FeeSettings, "id"> = {
@@ -116,7 +116,7 @@ const AdminFinancialSettings = () => {
         </CardHeader>
         <CardContent className="space-y-3">
           {plans.map((p) => {
-            const ex = calculateFees(297, p);
+            const ex = calculateDirectSettlement(297, p);
             return (
               <div key={p.id} className="rounded-lg border border-border p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -136,7 +136,7 @@ const AdminFinancialSettings = () => {
                       <span>Payout <strong className="text-foreground capitalize">{p.payout_schedule}</strong> · min {p.minimum_payout}</span>
                     </div>
                     <p className="mt-2 text-xs text-muted-foreground flex items-center gap-1">
-                      <Calculator className="h-3 w-3" /> Example {formatCurrency(297, "ZAR")} → doctor receives <strong className="text-primary">{formatCurrency(ex.doctorNet, "ZAR")}</strong>{p.fee_bearer === "patient" && <> · patient pays <strong>{formatCurrency(ex.patientPays, "ZAR")}</strong></>}
+                      <Calculator className="h-3 w-3" /> Example {formatCurrency(297, "ZAR")} → doctor receives <strong className="text-primary">{formatCurrency(ex.doctorNet, "ZAR")}</strong> · Paystack gateway paid by Doctors Onlining; patient pays {formatCurrency(ex.patientPays, "ZAR")}
                     </p>
                   </div>
                   <div className="flex gap-2">
@@ -340,16 +340,14 @@ const AdminFinancialSettings = () => {
               <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">
                 <p className="text-xs font-semibold mb-1 flex items-center gap-1"><Calculator className="h-3 w-3" /> Preview ({formatCurrency(297, "ZAR")} consultation)</p>
                 {(() => {
-                  const ex = calculateFees(297, { ...(editing as any), id: "preview" } as FeeSettings);
+                  const ex = calculateDirectSettlement(297, { ...(editing as any), id: "preview" } as FeeSettings);
                   return (
                     <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted-foreground">
                       <span>Gross</span><span className="text-right text-foreground">{formatCurrency(ex.gross, "ZAR")}</span>
                       <span>Platform</span><span className="text-right">−{formatCurrency(ex.platformFee, "ZAR")}</span>
-                      <span>Processing</span><span className="text-right">−{formatCurrency(ex.processingFee, "ZAR")}</span>
-                      {ex.fixedFee > 0 && <><span>Fixed</span><span className="text-right">−{formatCurrency(ex.fixedFee, "ZAR")}</span></>}
-                      {ex.vat > 0 && <><span>VAT</span><span className="text-right">−{formatCurrency(ex.vat, "ZAR")}</span></>}
+                      <span>Gateway (platform pays)</span><span className="text-right">{formatCurrency(ex.processingFee, "ZAR")}</span>
                       <span className="font-semibold text-foreground">Doctor receives</span><span className="text-right font-semibold text-primary">{formatCurrency(ex.doctorNet, "ZAR")}</span>
-                      {editing.fee_bearer === "patient" && <><span className="font-semibold text-foreground">Patient pays</span><span className="text-right font-semibold">{formatCurrency(ex.patientPays, "ZAR")}</span></>}
+                      <span className="font-semibold text-foreground">Patient pays</span><span className="text-right font-semibold">{formatCurrency(ex.patientPays, "ZAR")}</span>
                     </div>
                   );
                 })()}

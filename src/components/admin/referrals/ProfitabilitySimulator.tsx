@@ -1,3 +1,4 @@
+import { calculateDirectSettlement, feePlanLabel, type FeeSettings } from "@/lib/feeCalculator";
 import { formatCurrency } from "@/lib/currency";
 import { useMemo, useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -36,9 +37,9 @@ const DURATIONS = [
 
 const defaults = {
   consultation_fee: 500,
-  platform_fee_percentage: 18,
-  processing_fee_percentage: 2.9,
-  fixed_processing_fee: 3,
+  platform_fee_percentage: 0,
+  processing_fee_percentage: 3,
+  fixed_processing_fee: 0,
   referral_type: "patient_to_patient",
   reward_basis: "pct_platform_fee" as string,
   reward_percentage: 10,
@@ -53,18 +54,16 @@ type State = typeof defaults;
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-const compute = (s: State) => {
+const compute = (s: State, plan: FeeSettings | null) => {
   const fee = Number(s.consultation_fee) || 0;
-  const platformPct = Number(s.platform_fee_percentage) || 0;
-  const procPct = Number(s.processing_fee_percentage) || 0;
-  const procFixed = Number(s.fixed_processing_fee) || 0;
   const rewardPct = Number(s.reward_percentage) || 0;
   const fixedReward = Number(s.fixed_reward_amount) || 0;
   const monthlyCap = s.monthly_reward_cap === "" ? null : Number(s.monthly_reward_cap);
   const lifetimeCap = s.lifetime_reward_cap === "" ? null : Number(s.lifetime_reward_cap);
 
-  const platformRevenue = round2(fee * (platformPct / 100));
-  const processingFee = round2(fee * (procPct / 100) + procFixed);
+  const split = plan ? calculateDirectSettlement(fee, plan) : null;
+  const platformRevenue = split?.platformFee ?? 0;
+  const processingFee = split?.processingFee ?? 0;
   const netRevenue = round2(platformRevenue - processingFee);
 
   let rawReward = 0;
@@ -109,7 +108,8 @@ const ProfitabilitySimulator = () => {
   const [settings, setSettings] = useState<any[]>([]);
   const [applyTargetId, setApplyTargetId] = useState<string>("");
 
-  const out = useMemo(() => compute(s), [s]);
+  const [feePlan, setFeePlan] = useState<FeeSettings | null>(null);
+  const out = useMemo(() => compute(s, feePlan), [s, feePlan]);
 
   const loadSaved = useCallback(async () => {
     const { data } = await supabase
@@ -128,13 +128,18 @@ const ProfitabilitySimulator = () => {
     setSettings(data ?? []);
   }, []);
 
-  useEffect(() => { loadSaved(); loadSettings(); }, [loadSaved, loadSettings]);
+  useEffect(() => {
+    loadSaved(); loadSettings();
+    supabase.from("platform_fee_settings").select("*").eq("is_default", true).eq("is_active", true).maybeSingle()
+      .then(({ data }) => setFeePlan(data as FeeSettings | null));
+  }, [loadSaved, loadSettings]);
 
   const set = (k: keyof State, v: any) => setS((prev) => ({ ...prev, [k]: v }));
 
   const reset = () => setS(defaults);
 
   const persist = async () => {
+    if (!feePlan) return;
     setBusy(true);
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) { setBusy(false); toast({ variant: "destructive", title: "Not authenticated" }); return; }
@@ -142,9 +147,9 @@ const ProfitabilitySimulator = () => {
       admin_user_id: u.user.id,
       referral_type: s.referral_type,
       consultation_fee: Number(s.consultation_fee) || 0,
-      platform_fee_percentage: Number(s.platform_fee_percentage) || 0,
-      processing_fee_percentage: Number(s.processing_fee_percentage) || 0,
-      fixed_processing_fee: Number(s.fixed_processing_fee) || 0,
+      platform_fee_percentage: Number(s.consultation_fee) > 0 ? round2(out.platformRevenue / Number(s.consultation_fee) * 100) : 0,
+      processing_fee_percentage: feePlan?.processing_fee_percent ?? 0,
+      fixed_processing_fee: feePlan?.processing_fee_fixed ?? 0,
       reward_basis: s.reward_basis,
       reward_percentage: Number(s.reward_percentage) || 0,
       fixed_reward_amount: Number(s.fixed_reward_amount) || 0,
@@ -171,9 +176,9 @@ const ProfitabilitySimulator = () => {
       ["Referral Type", s.referral_type],
       ["Reward Basis", s.reward_basis],
       ["Consultation Fee", s.consultation_fee],
-      ["Platform Fee %", s.platform_fee_percentage],
-      ["Processing Fee %", s.processing_fee_percentage],
-      ["Fixed Processing Fee", s.fixed_processing_fee],
+      ["Fixed Platform Fee", out.platformRevenue],
+      ["Processing Fee %", feePlan?.processing_fee_percent],
+      ["Fixed Processing Fee", feePlan?.processing_fee_fixed],
       ["Reward %", s.reward_percentage],
       ["Fixed Reward Amount", s.fixed_reward_amount],
       ["Reward Duration", s.reward_duration],
@@ -235,7 +240,7 @@ const ProfitabilitySimulator = () => {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2"><Calculator className="h-5 w-5 text-primary" /> Referral Profitability Simulator</CardTitle>
-        <CardDescription>Model a reward rule before activating it. Verify Doctors Onlining keeps a healthy margin after the reward is paid out.</CardDescription>
+        <CardDescription>Model a reward rule using the active default fixed fee plan. Gateway fees are paid from Doctors Onlining’s share. Saved simulations are historical snapshots.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -251,16 +256,16 @@ const ProfitabilitySimulator = () => {
             <Input type="number" value={s.consultation_fee} onChange={(e) => set("consultation_fee", e.target.value)} />
           </div>
           <div className="space-y-1.5">
-            <Label>Doctor Platform Fee %</Label>
-            <Input type="number" value={s.platform_fee_percentage} onChange={(e) => set("platform_fee_percentage", e.target.value)} />
+            <Label>Active platform fee</Label>
+            <p className="text-sm">{feePlan ? `${feePlanLabel(feePlan)} · this consultation ${fmt(out.platformRevenue)}` : "Fee plan unavailable"}</p>
           </div>
           <div className="space-y-1.5">
             <Label>Payment Processing Fee %</Label>
-            <Input type="number" value={s.processing_fee_percentage} onChange={(e) => set("processing_fee_percentage", e.target.value)} />
+            <Input type="number" value={feePlan?.processing_fee_percent ?? ""} readOnly />
           </div>
           <div className="space-y-1.5">
             <Label>Fixed Processing Fee (R)</Label>
-            <Input type="number" value={s.fixed_processing_fee} onChange={(e) => set("fixed_processing_fee", e.target.value)} />
+            <Input type="number" value={feePlan?.processing_fee_fixed ?? ""} readOnly />
           </div>
           <div className="space-y-1.5">
             <Label>Reward Basis</Label>

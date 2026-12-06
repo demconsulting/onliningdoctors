@@ -10,6 +10,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Loader2, Save, Building2, User, Landmark, ArrowRight, CheckCircle2, Crown, Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
+import { feePlanLabel, resolveFeeSettings } from "@/lib/feeCalculator";
 import { usePractice } from "@/hooks/usePractice";
 import type { User as SupaUser } from "@supabase/supabase-js";
 
@@ -98,10 +99,8 @@ const DoctorBilling = ({ user }: DoctorBillingProps) => {
         .select("is_founding_doctor, founding_doctor_since, founding_expiry, founding_pricing_plan_id")
         .eq("profile_id", user.id).maybeSingle();
       if ((docRow as any)?.is_founding_doctor && (docRow as any)?.founding_pricing_plan_id) {
-        const { data: planRows } = await (supabase as any).rpc("get_fee_plan_summary", { _plan_id: (docRow as any).founding_pricing_plan_id });
-        const plan = Array.isArray(planRows) ? planRows[0] : planRows;
-        const { data: defPct } = await (supabase as any).rpc("get_default_platform_fee_percent");
-        setFoundingInfo({ doctor: docRow, plan: { ...(plan as any), default_percent: (defPct as any) ?? 15 } });
+        const plan = await resolveFeeSettings(user.id);
+        if (plan) setFoundingInfo({ doctor: docRow, plan });
       }
       setLoading(false);
     };
@@ -182,14 +181,12 @@ const DoctorBilling = ({ user }: DoctorBillingProps) => {
           <CardContent className="relative grid gap-3 sm:grid-cols-3">
             <div className="rounded-lg border bg-card/60 p-3">
               <p className="text-xs text-muted-foreground">Your platform fee</p>
-              <p className="text-2xl font-bold text-primary">{foundingInfo.plan?.platform_fee_percent}%</p>
+              <p className="text-2xl font-bold text-primary">{feePlanLabel(foundingInfo.plan)}</p>
             </div>
             <div className="rounded-lg border bg-card/60 p-3">
-              <p className="text-xs text-muted-foreground">Standard plan</p>
-              <p className="text-2xl font-bold line-through opacity-50">{foundingInfo.plan?.default_percent}%</p>
-              <p className="text-xs font-semibold text-primary">
-                You save {Math.max((foundingInfo.plan?.default_percent ?? 0) - (foundingInfo.plan?.platform_fee_percent ?? 0), 0)}% per consultation
-              </p>
+              <p className="text-xs text-muted-foreground">Paystack gateway estimate</p>
+              <p className="text-2xl font-bold">{foundingInfo.plan.processing_fee_percent}%</p>
+              <p className="text-xs font-semibold text-primary">Paid by Doctors Onlining from its share, not deducted from your split.</p>
             </div>
             <div className="rounded-lg border bg-card/60 p-3">
               <p className="text-xs text-muted-foreground">Pricing protection</p>

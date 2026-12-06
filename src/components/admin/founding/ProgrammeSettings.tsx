@@ -1,3 +1,4 @@
+import { feePlanLabel } from "@/lib/feeCalculator";
 import { formatCurrency } from "@/lib/currency";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -99,7 +100,7 @@ const ProgrammeSettings = ({ program, foundingPlans, onSaveProgram }: Props) => 
             <Select value={program?.default_fee_settings_id || ""} onValueChange={(v) => onSaveProgram({ default_fee_settings_id: v })}>
               <SelectTrigger><SelectValue placeholder="Select plan" /></SelectTrigger>
               <SelectContent>
-                {foundingPlans.map((p) => <SelectItem key={p.id} value={p.id}>{p.name} ({p.platform_fee_percent}%)</SelectItem>)}
+                {foundingPlans.map((p) => <SelectItem key={p.id} value={p.id}>{p.name} ({feePlanLabel(p)})</SelectItem>)}
               </SelectContent>
             </Select>
           </div>

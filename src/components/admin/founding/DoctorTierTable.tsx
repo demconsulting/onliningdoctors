@@ -1,3 +1,4 @@
+import { feePlanLabel } from "@/lib/feeCalculator";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -61,7 +62,7 @@ const DoctorTierTable = ({
                       <Select value={d.founding_pricing_plan_id || ""} onValueChange={(v) => onChangePlan?.(d.profile_id, v)}>
                         <SelectTrigger className="w-52"><SelectValue placeholder="Select plan" /></SelectTrigger>
                         <SelectContent>
-                          {foundingPlans.map((p) => <SelectItem key={p.id} value={p.id}>{p.name} ({p.platform_fee_percent}%)</SelectItem>)}
+                          {foundingPlans.map((p) => <SelectItem key={p.id} value={p.id}>{p.name} ({feePlanLabel(p)})</SelectItem>)}
                         </SelectContent>
                       </Select>
                     </TableCell>

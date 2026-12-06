@@ -22,7 +22,8 @@ import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import type { User } from "@supabase/supabase-js";
 import { formatCurrency, getCurrencyCode } from "@/lib/currency";
 import { useToast } from "@/hooks/use-toast";
-import { resolveFeeSettings, calculateFees, type FeeSettings, computePlatformFee } from "@/lib/feeCalculator";
+import { resolveFeeSettings, calculateDirectSettlement, recordedEarnings, type FeeSettings } from "@/lib/feeCalculator";
+import WalletFeeExplanation from "./WalletFeeExplanation";
 import { isDirectSettlement } from "../../../supabase/functions/paystack-payment/split";
 
 interface Props {
@@ -75,6 +76,7 @@ const DoctorWallet = ({ user, doctorCountry }: Props) => {
   const [filterType, setFilterType] = useState<string>("all");
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [requesting, setRequesting] = useState(false);
+  const [consultationFee, setConsultationFee] = useState<number | null>(null);
 
   const currency = getCurrencyCode(doctorCountry);
 
@@ -88,12 +90,13 @@ const DoctorWallet = ({ user, doctorCountry }: Props) => {
           .eq("doctor_id", user.id)
           .order("created_at", { ascending: false })
           .limit(500),
-        supabase.from("doctors").select("auto_weekly_payout").eq("profile_id", user.id).maybeSingle(),
+        supabase.from("doctors").select("auto_weekly_payout, consultation_fee").eq("profile_id", user.id).maybeSingle(),
         supabase.from("doctor_billing").select("id").eq("doctor_id", user.id).maybeSingle(),
         supabase.from("payout_requests").select("*").eq("doctor_id", user.id).order("created_at", { ascending: false }).limit(50),
       ]);
       setPayments((payRes.data as any[]) || []);
       setAutoWeekly(!!(doctorRes.data as any)?.auto_weekly_payout);
+      setConsultationFee(doctorRes.data?.consultation_fee == null ? null : Number(doctorRes.data.consultation_fee));
       setHasBilling(!!billRes.data);
       setPayouts(payoutRes.data || []);
       const fs = await resolveFeeSettings(user.id);
@@ -109,11 +112,12 @@ const DoctorWallet = ({ user, doctorCountry }: Props) => {
     return payments.map(p => {
       const status = mapStatus(p);
       const gross = Number(p.amount) || 0;
-      const fb = feeSettings ? calculateFees(gross, feeSettings) : { platformFee: 0, processingFee: 0, doctorNet: gross };
+      const fb = feeSettings && status !== "paid" ? calculateDirectSettlement(gross, feeSettings) : { platformFee: 0, processingFee: 0, doctorNet: 0 };
       const directSettlement = isDirectSettlement(p.metadata);
-      const platformFee = p.platform_fee_amount != null ? Number(p.platform_fee_amount) : fb.platformFee;
-      const processingFee = status === "paid" ? (Number(p.fee_amount) || fb.processingFee) : 0;
-      const net = p.doctor_net_amount != null ? Number(p.doctor_net_amount) : +(gross - platformFee - processingFee).toFixed(2);
+      const snapshot = recordedEarnings(p);
+      const platformFee = snapshot.platformFee != null ? Number(snapshot.platformFee) : fb.platformFee;
+      const processingFee = status === "paid" ? Number(p.processing_fee_amount ?? p.fee_amount ?? 0) : 0;
+      const net = snapshot.doctorNet != null ? Number(snapshot.doctorNet) : fb.doctorNet;
       return {
         id: p.id,
         date: p.paid_at || p.created_at,
@@ -287,33 +291,8 @@ const DoctorWallet = ({ user, doctorCountry }: Props) => {
       </div>
 
       {/* Fee transparency */}
-      {feeSettings && (() => {
-        const ex = calculateFees(297, feeSettings);
-        const pfLabel = feeSettings.platform_fee_mode === "tiered"
-          ? `− ${fmt(computePlatformFee(297, feeSettings))}`
-          : `− ${feeSettings.platform_fee_percent}%`;
-        const procLabel = feeSettings.processing_fee_percent
-          ? `− ${feeSettings.processing_fee_percent}% + ${fmt(feeSettings.processing_fee_fixed)}`
-          : `− ${fmt(feeSettings.processing_fee_fixed)}`;
-        return (
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center gap-2"><Receipt className="h-4 w-4 text-primary" /> How your earnings are calculated</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid gap-3 sm:grid-cols-4 text-sm">
-                <FeeRow label="Consultation Fee" value="100%" tone="default" />
-                <FeeRow label="Platform Fee" value={pfLabel} tone="warn" />
-                <FeeRow label="Processing Fee" value={procLabel} tone="warn" />
-                <FeeRow label="You Receive" value={fmt(ex.doctorNet) + " of " + fmt(297)} tone="good" />
-              </div>
-              <p className="mt-3 text-xs text-muted-foreground flex items-start gap-1.5">
-                <Info className="h-3 w-3 mt-0.5 shrink-0" /> Example: a {fmt(297)} consultation → platform {fmt(ex.platformFee)}, processing {fmt(ex.processingFee)}{ex.vat ? `, VAT ${fmt(ex.vat)}` : ""}, you receive {fmt(ex.doctorNet)}.
-              </p>
-            </CardContent>
-          </Card>
-        );
-      })()}
+      {feeSettings && <WalletFeeExplanation settings={feeSettings} consultationFee={consultationFee} country={doctorCountry} />}
+      <p className="text-xs text-muted-foreground">Historical totals use recorded fee and net amounts only; missing snapshots are excluded rather than estimated from today's plan.</p>
 
       {/* Chart */}
       <Card>

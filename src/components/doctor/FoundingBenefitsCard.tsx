@@ -16,10 +16,11 @@ interface Props {
 const FoundingBenefitsCard = ({ doctor, plan }: Props) => {
   if (!doctor?.is_founding_doctor) return null;
 
-  const tiers = Array.isArray(plan?.platform_fee_tiers) && plan!.platform_fee_tiers.length > 0
-    ? plan!.platform_fee_tiers
-    : [{ fee: 60 }, { fee: 70 }, { fee: 80 }];
-  const feeDesc = `Fixed ${tiers.map((t: any) => formatCurrency(t.fee, "ZAR")).join(" / ")} per consultation + ${plan?.processing_fee_percent ?? 3}% gateway fee (vs standard ${[65,75,90].map(fee => formatCurrency(fee, "ZAR")).join(" / ")})`;
+  const tiers = Array.isArray(plan?.platform_fee_tiers) ? plan.platform_fee_tiers : [];
+  const feeDesc = plan ? `${plan.platform_fee_mode === "tiered"
+    ? `Fixed ${tiers.map((t: any) => formatCurrency(t.fee, "ZAR")).join(" / ")}`
+    : `${plan.platform_fee_percent}%`} per consultation. Gateway estimate ${plan.processing_fee_percent}% is paid by Doctors Onlining from its share.`
+    : "Your active founding fee plan is loading.";
 
   return (
     <Card className="relative overflow-hidden border-2 border-primary/40 bg-gradient-to-br from-primary/10 via-background to-accent/10 shadow-xl">

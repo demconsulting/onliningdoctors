@@ -97,6 +97,28 @@ export function computePlatformFee(gross: number, settings: FeeSettings): number
   return round(gross * (settings.platform_fee_percent / 100));
 }
 
+/** Consultation Paystack split: gateway charges are borne by the main account. */
+export function calculateDirectSettlement(gross: number, settings: FeeSettings) {
+  const platformFee = computePlatformFee(gross, settings);
+  const processingFee = round(gross * settings.processing_fee_percent / 100 + settings.processing_fee_fixed);
+  return { gross: round(gross), platformFee, processingFee,
+    doctorNet: round(gross - platformFee), patientPays: round(gross) };
+}
+
+export function feePlanLabel(settings: FeeSettings): string {
+  return settings.platform_fee_mode === "tiered"
+    ? getPlatformFeeTiers(settings).map(t => `R${t.fee.toFixed(2)}`).join(" / ")
+    : `${settings.platform_fee_percent}%`;
+}
+
+/** Historical values are snapshots, never today's percentage or tiers. */
+export function recordedEarnings(payment: any) {
+  return {
+    platformFee: payment.platform_fee_amount ?? payment.platform_amount ?? null,
+    doctorNet: payment.doctor_net_amount ?? payment.doctor_amount ?? null,
+  };
+}
+
 /** Pure calculator — given a plan and gross amount, derive breakdown. */
 export function calculateFees(gross: number, settings: FeeSettings): FeeBreakdown {
   const platformFee = computePlatformFee(gross, settings);

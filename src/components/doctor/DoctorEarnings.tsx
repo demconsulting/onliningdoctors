@@ -1,3 +1,4 @@
+import { recordedEarnings } from "@/lib/feeCalculator";
 import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,12 +17,10 @@ interface DoctorEarningsProps {
 
 const EarningsChart = ({
   payments,
-  commissionRate,
   period,
   formatAmount,
 }: {
   payments: any[];
-  commissionRate: number;
   period: "week" | "month" | "year" | "all";
   formatAmount: (n: number) => string;
 }) => {
@@ -40,7 +39,7 @@ const EarningsChart = ({
         return {
           label: format(day, "EEE"),
           revenue,
-          net: revenue * (1 - commissionRate / 100),
+          net: dayPayments.reduce((sum, p) => sum + Number(recordedEarnings(p).doctorNet ?? 0), 0),
         };
       });
     }
@@ -55,7 +54,7 @@ const EarningsChart = ({
         return {
           label: format(day, "d"),
           revenue,
-          net: revenue * (1 - commissionRate / 100),
+          net: dayPayments.reduce((sum, p) => sum + Number(recordedEarnings(p).doctorNet ?? 0), 0),
         };
       });
     }
@@ -70,7 +69,7 @@ const EarningsChart = ({
         return {
           label: format(month, "MMM"),
           revenue,
-          net: revenue * (1 - commissionRate / 100),
+          net: monthPayments.reduce((sum, p) => sum + Number(recordedEarnings(p).doctorNet ?? 0), 0),
         };
       });
     }
@@ -83,10 +82,10 @@ const EarningsChart = ({
       return {
         label: format(month, "MMM yy"),
         revenue,
-        net: revenue * (1 - commissionRate / 100),
+        net: monthPayments.reduce((sum, p) => sum + Number(recordedEarnings(p).doctorNet ?? 0), 0),
       };
     });
-  }, [payments, period, commissionRate]);
+  }, [payments, period]);
 
   if (chartData.length === 0) {
     return <p className="text-sm text-muted-foreground text-center py-8">No data to display.</p>;
@@ -130,7 +129,6 @@ const EarningsChart = ({
 const DoctorEarnings = ({ user, doctorCountry }: DoctorEarningsProps) => {
   const [loading, setLoading] = useState(true);
   const [payments, setPayments] = useState<any[]>([]);
-  const [commissionRate, setCommissionRate] = useState(15);
   const [period, setPeriod] = useState<"week" | "month" | "year" | "all">("all");
 
   useEffect(() => {
@@ -142,20 +140,6 @@ const DoctorEarnings = ({ user, doctorCountry }: DoctorEarningsProps) => {
         .eq("doctor_id", user.id)
         .eq("status", "successful")
         .order("paid_at", { ascending: false });
-
-      // Fetch platform commission rate
-      const { data: configData } = await supabase
-        .from("site_content")
-        .select("value")
-        .eq("key", "paystack_config")
-        .maybeSingle();
-
-      if (configData?.value) {
-        const cfg = configData.value as any;
-        if (typeof cfg.platform_commission_percent === "number") {
-          setCommissionRate(cfg.platform_commission_percent);
-        }
-      }
 
       setPayments(paymentData || []);
       setLoading(false);
@@ -182,8 +166,8 @@ const DoctorEarnings = ({ user, doctorCountry }: DoctorEarningsProps) => {
   }
 
   const totalRevenue = filteredPayments.reduce((sum, p) => sum + Number(p.amount), 0);
-  const totalCommission = totalRevenue * (commissionRate / 100);
-  const netEarnings = totalRevenue - totalCommission;
+  const totalCommission = filteredPayments.reduce((sum, p) => sum + Number(recordedEarnings(p).platformFee ?? 0), 0);
+  const netEarnings = filteredPayments.reduce((sum, p) => sum + Number(recordedEarnings(p).doctorNet ?? 0), 0);
 
   const periodLabel = period === "week" ? "This Week" : period === "month" ? "This Month" : period === "year" ? "This Year" : "All Time";
 
@@ -195,6 +179,7 @@ const DoctorEarnings = ({ user, doctorCountry }: DoctorEarningsProps) => {
 
   return (
     <div className="space-y-6">
+      <p className="text-xs text-muted-foreground">Earnings use recorded transaction fees, not today's plan. Totals exclude missing fee or net snapshots.</p>
       {/* Period Selector */}
       <Tabs value={period} onValueChange={(v) => setPeriod(v as any)}>
         <TabsList>
@@ -228,7 +213,7 @@ const DoctorEarnings = ({ user, doctorCountry }: DoctorEarningsProps) => {
                 <Percent className="h-5 w-5 text-destructive" />
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Platform Fee ({commissionRate}%)</p>
+                <p className="text-sm text-muted-foreground">Recorded Platform Fees</p>
                 <p className="text-xl font-bold text-foreground">{formatAmount(totalCommission)}</p>
               </div>
             </div>
@@ -272,7 +257,6 @@ const DoctorEarnings = ({ user, doctorCountry }: DoctorEarningsProps) => {
         <CardContent>
           <EarningsChart
             payments={filteredPayments}
-            commissionRate={commissionRate}
             period={period}
             formatAmount={formatAmount}
           />
@@ -292,8 +276,7 @@ const DoctorEarnings = ({ user, doctorCountry }: DoctorEarningsProps) => {
           ) : (
             <div className="space-y-3">
               {filteredPayments.map((p) => {
-                const commission = Number(p.amount) * (commissionRate / 100);
-                const net = Number(p.amount) - commission;
+                const net = recordedEarnings(p).doctorNet;
                 return (
                   <div
                     key={p.id}
@@ -309,7 +292,7 @@ const DoctorEarnings = ({ user, doctorCountry }: DoctorEarningsProps) => {
                     </div>
                     <div className="flex items-center gap-3">
                       <div className="text-right">
-                        <p className="text-sm font-semibold text-foreground">{formatAmount(net)}</p>
+                        <p className="text-sm font-semibold text-foreground">{net == null ? "Net not recorded" : formatAmount(Number(net))}</p>
                         <p className="text-xs text-muted-foreground">
                           of {formatAmount(Number(p.amount))}
                         </p>
