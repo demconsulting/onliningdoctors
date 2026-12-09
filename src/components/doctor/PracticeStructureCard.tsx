@@ -9,6 +9,8 @@ import { Loader2, Building2, Stethoscope, Search, ShieldCheck } from "lucide-rea
 import { toast } from "sonner";
 import type { User } from "@supabase/supabase-js";
 import { Link } from "react-router-dom";
+import BankSelect from "@/components/banking/BankSelect";
+import { getSouthAfricanBank } from "@/lib/southAfricanBanks";
 
 interface Props { user: User }
 
@@ -86,7 +88,7 @@ const PracticeStructureCard = ({ user }: Props) => {
   };
 
   const saveIndependent = async () => {
-    if (!bank.bank_name.trim() || !bank.account_name.trim() || !bank.account_number.trim()) {
+    if (!getSouthAfricanBank(bank.bank_name) || !bank.account_name.trim() || !bank.account_number.trim()) {
       toast.error("Bank name, account holder and account number are required");
       return;
     }
@@ -95,7 +97,7 @@ const PracticeStructureCard = ({ user }: Props) => {
       .from("doctors")
       .update({
         practice_type: "independent",
-        bank_name: bank.bank_name.trim(),
+        bank_name: getSouthAfricanBank(bank.bank_name)!.name,
         account_name: bank.account_name.trim(),
         account_number: bank.account_number.trim(),
         bhf_number: bank.bhf_number.trim() || null,
@@ -155,7 +157,7 @@ const PracticeStructureCard = ({ user }: Props) => {
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="bank_name">Bank name</Label>
-                  <Input id="bank_name" value={bank.bank_name} onChange={(e) => setBank({ ...bank, bank_name: e.target.value })} />
+                  <BankSelect id="bank_name" value={bank.bank_name} onChange={name => setBank({ ...bank, bank_name: name })} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="account_name">Account holder</Label>

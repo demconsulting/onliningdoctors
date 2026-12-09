@@ -16,6 +16,8 @@ import { usePractice } from "@/hooks/usePractice";
 import type { User as SupaUser } from "@supabase/supabase-js";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { functionErrorMessage } from "@/lib/functionError";
+import BankSelect from "@/components/banking/BankSelect";
+import { comparableBankName, universalBranchCode } from "@/lib/southAfricanBanks";
 
 type BankResolution = {
   account_name: string;
@@ -96,7 +98,7 @@ const DoctorBilling = ({ user }: DoctorBillingProps) => {
           bank_name: db?.bank_name || d.bank_name || "",
           account_holder_name: db?.account_name || d.account_holder_name || "",
           account_number: db?.account_number || d.account_number || "",
-          branch_code: d.branch_code || "",
+          branch_code: universalBranchCode(db?.bank_name || d.bank_name) || d.branch_code || "",
           bank_swift_code: d.bank_swift_code || "",
           account_type: d.account_type || "",
           company_name: d.company_name || "",
@@ -106,6 +108,8 @@ const DoctorBilling = ({ user }: DoctorBillingProps) => {
           company_phone: d.company_phone || "",
           company_email: d.company_email || "",
         });
+      } else if (db) {
+        setBilling(current => ({ ...current, bank_name: db.bank_name || "", account_holder_name: db.account_name || "", account_number: db.account_number || "", branch_code: universalBranchCode(db.bank_name) }));
       }
 
       // Founding doctor pricing card
@@ -132,7 +136,7 @@ const DoctorBilling = ({ user }: DoctorBillingProps) => {
         doctor_id: user.id,
         bank_name: billing.bank_name,
         account_number: billing.account_number,
-        bank_code: doctorBank?.payout_bank_code || undefined,
+        bank_code: comparableBankName(billing.bank_name) === comparableBankName(doctorBank?.bank_name) ? doctorBank?.payout_bank_code || undefined : undefined,
       },
     });
     setSaving(false);
@@ -153,6 +157,7 @@ const DoctorBilling = ({ user }: DoctorBillingProps) => {
       bank_name: resolved.bank_name,
       account_holder_name: resolved.account_name,
       account_number: resolved.account_number,
+      branch_code: universalBranchCode(resolved.bank_name) || billing.branch_code,
       ...(billing.billing_type === "individual" && {
         company_name: null,
         company_registration_number: null,
@@ -413,7 +418,7 @@ const DoctorBilling = ({ user }: DoctorBillingProps) => {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label>Bank Name</Label>
-                  <Input value={billing.bank_name} onChange={(e) => update("bank_name", e.target.value)} placeholder="e.g. FNB, Standard Bank, Nedbank" />
+                  <BankSelect value={billing.bank_name} onChange={(bank_name, branch_code) => setBilling(current => ({ ...current, bank_name, branch_code }))} />
                 </div>
                 <div className="space-y-2">
                   <Label>Account Holder Name</Label>
@@ -434,7 +439,7 @@ const DoctorBilling = ({ user }: DoctorBillingProps) => {
                 </div>
                 <div className="space-y-2">
                   <Label>Branch Code</Label>
-                  <Input value={billing.branch_code} onChange={(e) => update("branch_code", e.target.value)} placeholder="e.g. 250655" />
+                  <Input value={universalBranchCode(billing.bank_name) || billing.branch_code} readOnly aria-label="Universal branch code" placeholder="Select your bank first" />
                 </div>
               </div>
               <details className="group rounded-lg border bg-muted/30 p-3">

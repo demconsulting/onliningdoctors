@@ -12,6 +12,7 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { usePractice } from "@/hooks/usePractice";
 import type { User } from "@supabase/supabase-js";
+import { BHF_FORMAT_MESSAGE, isValidBhfNumber } from "@/lib/practiceRegistration";
 
 const PracticeSettings = () => {
   const navigate = useNavigate();
@@ -53,7 +54,7 @@ const PracticeSettings = () => {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!practice || !isManager) return;
-    if (form.bhf_number.trim().length > 50) { toast.error("BHF number must be 50 characters or fewer"); return; }
+    if (form.bhf_number.trim() && !isValidBhfNumber(form.bhf_number)) { toast.error(BHF_FORMAT_MESSAGE); return; }
     setSaving(true);
     const { error } = await supabase.from("practices").update((() => {
       const { nurses_can_support_consultations, is_active, ...managerFields } = form;
@@ -88,7 +89,7 @@ const PracticeSettings = () => {
                 <div className="space-y-2"><Label>Email</Label><Input disabled={!isManager} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
                 <div className="space-y-2"><Label>Phone</Label><Input disabled={!isManager} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
                 <div className="space-y-2"><Label>Address</Label><Input disabled={!isManager} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></div>
-                <div className="space-y-2"><Label htmlFor="practice-bhf">BHF practice number (optional — add for medical aid claims)</Label><Input id="practice-bhf" maxLength={50} disabled={!isManager} value={form.bhf_number} onChange={(e) => setForm({ ...form, bhf_number: e.target.value })} /></div>
+                <div className="space-y-2"><Label htmlFor="practice-bhf">BHF practice number</Label><Input id="practice-bhf" inputMode="numeric" pattern="[0-9]{7}" maxLength={7} disabled={!isManager} value={form.bhf_number} onChange={(e) => setForm({ ...form, bhf_number: e.target.value })} /><p className="text-xs text-muted-foreground">7 digits when supplied. Separate practice number: {practice.practice_number}</p></div>
                 <div className="flex items-center gap-3"><Switch id="practice-medical-aid" disabled={!isManager} checked={form.is_medical_aid_practice} onCheckedChange={(checked) => setForm({ ...form, is_medical_aid_practice: checked })} /><Label htmlFor="practice-medical-aid">Medical aid practice</Label></div>
               </CardContent>
             </Card>

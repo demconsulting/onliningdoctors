@@ -2,6 +2,11 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { practiceRegistrationSchema, practiceRegistrationDetails } from "@/lib/practiceRegistration";
 import { HPCSA_FORMAT_MESSAGE, isValidHpcsaNumber, normalizeHpcsaNumber } from "@/lib/hpcsa";
+import { useQuery } from "@tanstack/react-query";
+import { formatDoctorName } from "@/lib/doctorName";
+import { copyDoctorBank, getSouthAfricanBank } from "@/lib/southAfricanBanks";
+import BankSelect from "@/components/banking/BankSelect";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { supabase } from "@/integrations/supabase/client";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
@@ -40,28 +45,42 @@ const PracticeSetup = () => {
     is_medical_aid_practice: true,
   });
   const [photos, setPhotos] = useState<File[]>([]);
+  const [differentPracticeNumber, setDifferentPracticeNumber] = useState(false);
+  const [bankSource, setBankSource] = useState<"doctor" | "practice">("practice");
+  const { data: owner, error: ownerError, isLoading: ownerLoading } = useQuery({
+    queryKey: ["practice-registration-owner"],
+    queryFn: async () => {
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (!session) return null;
+      const [doctorResult, profileResult] = await Promise.all([
+        supabase.from("doctors").select("is_verified, title, license_number, bhf_number, physical_practice_address, bank_name, account_name, account_number").eq("profile_id", session.user.id).maybeSingle(),
+        supabase.from("profiles").select("full_name").eq("id", session.user.id).maybeSingle(),
+      ]);
+      if (doctorResult.error) throw doctorResult.error;
+      if (profileResult.error) throw profileResult.error;
+      return { user: session.user, doctor: doctorResult.data, profile: profileResult.data };
+    },
+  });
+  const existingBank = copyDoctorBank(owner?.doctor || {});
+  const canCopyBank = !!(getSouthAfricanBank(existingBank.bank_name) && existingBank.account_name && existingBank.account_number);
 
   useEffect(() => {
-    (async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) { navigate("/login"); return; }
-      setUser(session.user);
-      const { data: doctor } = await supabase
-        .from("doctors").select("is_verified, license_number, bhf_number, physical_practice_address").eq("profile_id", session.user.id).maybeSingle();
+      if (ownerLoading || ownerError) return;
+      if (!owner) { navigate("/login"); return; }
+      setUser(owner.user);
+      const { doctor, profile } = owner;
       setIsVerifiedDoctor(!!doctor?.is_verified);
-      const { data: profile } = await supabase
-        .from("profiles").select("full_name").eq("id", session.user.id).maybeSingle();
       setForm((f) => ({
         ...f,
-        owner_doctor_name: profile?.full_name || session.user.user_metadata?.full_name || "",
-        email: session.user.email || "",
-        owner_hpcsa_number: doctor?.license_number || "",
+        owner_doctor_name: doctor?.is_verified && profile?.full_name ? formatDoctorName(doctor.title, profile.full_name) : "",
+        email: owner.user.email || "",
+        owner_hpcsa_number: doctor?.is_verified ? normalizeHpcsaNumber(doctor.license_number || "") : "",
         bhf_number: doctor?.bhf_number || "",
         address: doctor?.physical_practice_address || "",
       }));
       setChecking(false);
-    })();
-  }, [navigate]);
+  }, [owner, ownerLoading, ownerError, navigate]);
 
   useEffect(() => {
     if (practice) navigate("/practice/settings", { replace: true });
@@ -69,8 +88,14 @@ const PracticeSetup = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) return;
-    const parsed = practiceRegistrationSchema.safeParse(form);
+    if (!user || !owner?.doctor?.is_verified || !owner.profile?.full_name) return;
+    const parsed = practiceRegistrationSchema.safeParse({
+      ...form,
+      ...(bankSource === "doctor" ? copyDoctorBank(owner.doctor) : {}),
+      owner_doctor_name: formatDoctorName(owner.doctor.title, owner.profile.full_name),
+      owner_hpcsa_number: owner.doctor.license_number,
+      practice_number: differentPracticeNumber ? form.practice_number : "",
+    });
     if (!parsed.success) {
       toast.error(parsed.error.errors[0]?.message || "Please check the form");
       return;
@@ -111,6 +136,8 @@ const PracticeSetup = () => {
     await refresh();
     navigate("/practice/settings");
   };
+
+  if (ownerError) return <div className="container py-12"><p role="alert" className="text-destructive">Unable to load your verified owner details. Please reload and try again.</p></div>;
 
   if (checking || practiceLoading) {
     return (
@@ -155,15 +182,11 @@ const PracticeSetup = () => {
             <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
               {([
                 ["practice_name", "Practice name"],
-                ["practice_number", "Practice number"],
-                ["bhf_number", "BHF number (optional — add later for medical aid claims)"],
+                ["bhf_number", "BHF practice number"],
                 ["owner_doctor_name", "Owner doctor name"],
                 ["owner_hpcsa_number", "Owner HPCSA number"],
                 ["email", "Email"],
                 ["phone", "Phone number"],
-                ["bank_name", "Bank name"],
-                ["account_name", "Account holder name"],
-                ["account_number", "Account number"],
               ] as const).map(([k, label]) => (
                 <div key={k} className="space-y-2">
                   <Label htmlFor={k}>{label}</Label>
@@ -171,10 +194,16 @@ const PracticeSetup = () => {
                     id={k}
                     type={k === "email" ? "email" : "text"}
                     value={form[k]}
-                    onChange={(e) => setForm({ ...form, [k]: k === "owner_hpcsa_number" ? normalizeHpcsaNumber(e.target.value) : e.target.value })}
+                    readOnly={k === "owner_doctor_name" || k === "owner_hpcsa_number"}
+                    onChange={(e) => setForm({ ...form, [k]: e.target.value })}
+                    inputMode={k === "bhf_number" ? "numeric" : undefined}
+                    maxLength={k === "bhf_number" ? 7 : undefined}
+                    pattern={k === "bhf_number" ? "[0-9]{7}" : undefined}
                     placeholder={k === "owner_hpcsa_number" ? "e.g. MP0877751" : undefined}
-                    required={k !== "bhf_number"}
+                    required
                   />
+                  {k === "bhf_number" && <p className="text-xs text-muted-foreground">7 digits. Used as your practice number unless they differ.</p>}
+                  {k === "owner_doctor_name" && <p className="text-xs text-muted-foreground">From your verified doctor record. Owner details cannot be edited here.</p>}
                   {k === "owner_hpcsa_number" && (
                     <p className={`text-xs ${form[k] && !isValidHpcsaNumber(form[k]) ? "font-medium text-destructive" : "text-muted-foreground"}`}>
                       {form[k] && !isValidHpcsaNumber(form[k]) ? `Invalid HPCSA format. ${HPCSA_FORMAT_MESSAGE}` : HPCSA_FORMAT_MESSAGE}
@@ -182,6 +211,28 @@ const PracticeSetup = () => {
                   )}
                 </div>
               ))}
+              <div className="space-y-3 sm:col-span-2">
+                <div className="flex items-center gap-3"><Switch id="different-practice-number" checked={differentPracticeNumber} onCheckedChange={setDifferentPracticeNumber} /><Label htmlFor="different-practice-number">My separate practice number differs from my BHF number</Label></div>
+                {differentPracticeNumber && <div className="space-y-2"><Label htmlFor="practice_number">Separate practice number</Label><Input id="practice_number" value={form.practice_number} required minLength={3} maxLength={50} onChange={e => setForm({ ...form, practice_number: e.target.value })} /></div>}
+              </div>
+              <fieldset className="space-y-4 rounded-lg border border-border p-4 sm:col-span-2">
+                <legend className="px-1 font-medium">Practice bank details</legend>
+                <RadioGroup value={bankSource} onValueChange={value => {
+                  const source = value as "doctor" | "practice";
+                  setBankSource(source);
+                  setForm(current => ({ ...current, ...(source === "doctor" ? existingBank : { bank_name: "", account_name: "", account_number: "" }) }));
+                }}>
+                  <div className="flex items-center gap-2"><RadioGroupItem id="copy-doctor-bank" value="doctor" disabled={!canCopyBank} /><Label htmlFor="copy-doctor-bank">Use my existing bank details</Label></div>
+                  <div className="flex items-center gap-2"><RadioGroupItem id="enter-practice-bank" value="practice" /><Label htmlFor="enter-practice-bank">Enter practice bank account</Label></div>
+                </RadioGroup>
+                {!canCopyBank && <p className="text-xs text-muted-foreground">Complete your doctor bank details with a recognised bank before copying them.</p>}
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2"><Label htmlFor="bank_name">Bank name</Label><BankSelect id="bank_name" value={form.bank_name} disabled={bankSource === "doctor"} onChange={name => setForm({ ...form, bank_name: name })} /></div>
+                  <div className="space-y-2"><Label htmlFor="account_name">Account holder name</Label><Input id="account_name" readOnly={bankSource === "doctor"} value={form.account_name} required onChange={e => setForm({ ...form, account_name: e.target.value })} /></div>
+                  <div className="space-y-2"><Label htmlFor="account_number">Account number</Label><Input id="account_number" readOnly={bankSource === "doctor"} value={form.account_number} required onChange={e => setForm({ ...form, account_number: e.target.value })} /></div>
+                </div>
+                <p className="text-xs text-muted-foreground">Copying details does not copy payout approval or your Paystack account. Practice approval and bank validation still apply.</p>
+              </fieldset>
               <div className="space-y-2 sm:col-span-2">
                 <div className="flex items-center gap-3">
                   <Switch id="medical-aid-registration" checked={form.is_medical_aid_practice} onCheckedChange={(checked) => setForm({ ...form, is_medical_aid_practice: checked })} />
