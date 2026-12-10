@@ -23,3 +23,6 @@
 
 - Doctor-name normalization and formatDoctorName live in supabase/functions/_shared/doctorName.ts, re-exported by src/lib/doctorName.ts; use this pure implementation in web and email code so titles appear once. Database triggers normalize future doctor registrations and approved name changes without changing patient names.
 - src/lib/doctorTitles.ts resolves saved titles with the existing authorized client for admin presentation; never widen profile or doctor permissions for name formatting.
+- Practice registration derives read-only owner identity from the verified doctor; preserve legacy practice number/BHF columns and use the BHF value for both unless a separate number is supplied.
+- South African bank controls share src/lib/southAfricanBanks.ts and BankSelect; universal EFT branch codes are not Paystack provider codes, which remain server-resolved.
+- Admin owner/practice comparisons use existing authorized doctor/practice reads, mask account numbers and flag deliberate bank differences without automatically changing saved data.

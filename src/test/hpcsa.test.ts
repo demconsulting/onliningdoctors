@@ -9,7 +9,7 @@ import { practiceRegistrationDetails, practiceRegistrationSchema } from "@/lib/p
 const practice = {
   practice_name: "Solo Medical Practice",
   practice_number: "1234567",
-  bhf_number: "",
+  bhf_number: "1234567",
   owner_doctor_name: "Dr Example",
   owner_hpcsa_number: "MP123456",
   email: "doctor@example.com",

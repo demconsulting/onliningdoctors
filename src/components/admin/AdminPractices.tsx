@@ -12,11 +12,16 @@ import { Loader2, Check, X, Building2, MapPin, Phone, Mail, ShieldCheck, ShieldX
 import { useToast } from "@/hooks/use-toast";
 import { functionErrorMessage } from "@/lib/functionError";
 import { HPCSA_FORMAT_MESSAGE, isValidHpcsaNumber } from "@/lib/hpcsa";
+import { useQuery } from "@tanstack/react-query";
+import BankSelect from "@/components/banking/BankSelect";
+import { maskedAccount, practiceFollowUp } from "@/lib/practiceFollowUp";
+import { getSouthAfricanBank } from "@/lib/southAfricanBanks";
 
 type PracticeStatus = "pending_admin_approval" | "approved" | "rejected";
 
 interface Practice {
   id: string;
+  owner_id: string;
   practice_name: string;
   practice_number: string;
   bhf_number: string | null;
@@ -63,6 +68,22 @@ const AdminPractices = () => {
   const [bank, setBank] = useState({ bank_name: "", account_name: "", account_number: "" });
   const [creatingSubaccount, setCreatingSubaccount] = useState(false);
   const { toast } = useToast();
+  const ownerIds = [...new Set(practices.map(practice => practice.owner_id))].sort();
+  const { data: ownerDoctors = [], isLoading: ownersLoading, error: ownersError } = useQuery({
+    queryKey: ["admin-practice-owner-comparison", ownerIds],
+    enabled: ownerIds.length > 0,
+    queryFn: async () => {
+      const rows: { profile_id: string; license_number: string | null; bank_name: string | null; account_number: string | null }[] = [];
+      for (let index = 0; index < ownerIds.length; index += 100) {
+        const { data, error } = await supabase.from("doctors").select("profile_id, license_number, bank_name, account_number").in("profile_id", ownerIds.slice(index, index + 100));
+        if (error) throw error;
+        rows.push(...(data || []));
+      }
+      return rows;
+    },
+  });
+  const followUps = practiceFollowUp(practices, ownerDoctors);
+  const differences = followUps.filter(row => row.hpcsaMismatch || row.bankMismatch || !row.doctor);
 
   // Generate signed URLs for the selected practice's photos (private bucket)
   useEffect(() => {
@@ -85,16 +106,17 @@ const AdminPractices = () => {
   }, [selected]);
 
   const createSubaccount = async (practice: Practice, bankCodeOverride?: string) => {
+    const draftBank = selected?.id === practice.id ? bank : practice;
     const bankDetails = {
-      bank_name: bank.bank_name.trim() || practice.bank_name || "",
-      account_name: bank.account_name.trim() || practice.account_name || "",
-      account_number: bank.account_number.trim() || practice.account_number || "",
+      bank_name: getSouthAfricanBank(draftBank.bank_name)?.name || "",
+      account_name: draftBank.account_name?.trim() || "",
+      account_number: draftBank.account_number?.trim() || "",
     };
     if (!bankDetails.bank_name || !bankDetails.account_name || !bankDetails.account_number) {
       toast({
         variant: "destructive",
         title: "Bank details missing",
-        description: "Enter the bank name, account holder name and account number for this practice, then create the payout account.",
+        description: "Select the correct bank, account holder name and account number for this practice, then create the payout account.",
       });
       return false;
     }
@@ -123,16 +145,18 @@ const AdminPractices = () => {
 
   const fetchPractices = async () => {
     setLoading(true);
-    const { data, error } = await supabase
-      .from("practices")
-      .select("*")
-      .order("created_at", { ascending: false });
-
-    if (error) {
-      console.error(error);
-      toast({ variant: "destructive", title: "Failed to load practices", description: error.message });
+    const rows: Practice[] = [];
+    for (let start = 0; ; start += 500) {
+      const { data, error } = await supabase.from("practices").select("*").order("created_at", { ascending: false }).order("id").range(start, start + 499);
+      if (error) {
+        toast({ variant: "destructive", title: "Failed to load practices", description: error.message });
+        setLoading(false);
+        return;
+      }
+      rows.push(...((data || []) as Practice[]));
+      if (!data || data.length < 500) break;
     }
-    setPractices((data ?? []) as Practice[]);
+    setPractices(rows);
     setLoading(false);
   };
 
@@ -155,7 +179,7 @@ const AdminPractices = () => {
     }
     toast({ title: "Practice approved", description: `${practice.practice_name} is now approved.` });
     // Automatically create the Paystack payout subaccount
-    await createSubaccount({ ...practice, status: "approved" }, bankCode || undefined);
+    await createSubaccount({ ...practice, status: "approved" }, selected?.id === practice.id ? bankCode || undefined : undefined);
     setProcessing(null);
     setSelected(null);
   };
@@ -217,6 +241,7 @@ const AdminPractices = () => {
               <span className="flex items-center gap-1"><Mail className="h-3 w-3" /> {practice.email}</span>
               <span className="flex items-center gap-1"><Phone className="h-3 w-3" /> {practice.phone || "—"}</span>
             </div>
+            {!!followUps.find(row => row.practice.id === practice.id)?.duplicateEmails.length && <p role="alert" className="text-sm font-medium text-destructive">Duplicate practice email — also used by {followUps.find(row => row.practice.id === practice.id)!.duplicateEmails.join(", ")}. Confirm with the owners.</p>}
           </div>
           <div className="flex items-center gap-2">
             {statusBadge(practice.status)}
@@ -282,6 +307,19 @@ const AdminPractices = () => {
           <Badge variant="destructive">{rejected.length} rejected</Badge>
         </div>
       </div>
+
+      <Card>
+        <CardHeader><CardTitle className="text-lg">Owner record mismatches — admin follow-up</CardTitle></CardHeader>
+        <CardContent className="space-y-4 text-sm">
+          <p className="text-muted-foreground">Compare practice details with the owner’s doctor record. A separate practice bank account may be intentional; review before correcting. No saved details are changed automatically.</p>
+          {ownersLoading ? <p>Loading owner records…</p> : ownersError ? <p role="alert" className="text-destructive">Unable to compare owner records. Please reload and try again.</p> : !differences.length ? <p>No owner HPCSA or bank mismatches found.</p> : differences.map(row => <div key={row.practice.id} className="space-y-2 rounded-md border border-border p-3">
+            <div className="flex items-center justify-between gap-3"><p className="font-semibold">{row.practice.practice_name}</p><Button variant="outline" size="sm" onClick={() => setSelected(row.practice)}>Review practice</Button></div>
+            {!row.doctor && <p className="text-destructive">Owner doctor record not available for comparison.</p>}
+            {row.hpcsaMismatch && <p className="text-destructive">HPCSA mismatch — practice: {row.practice.owner_hpcsa_number || "Missing"}; owner doctor: {row.doctor?.license_number || "Missing"}.</p>}
+            {row.bankMismatch && <p>Bank details differ — practice: {row.practice.bank_name || "Missing"}, {maskedAccount(row.practice.account_number)}; owner doctor: {row.doctor?.bank_name || "Missing"}, {maskedAccount(row.doctor?.account_number || null)}.</p>}
+          </div>)}
+        </CardContent>
+      </Card>
 
       {pending.length > 0 && (
         <section>
@@ -361,12 +399,7 @@ const AdminPractices = () => {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label className="text-muted-foreground text-xs uppercase">Bank Name</Label>
-                <Input
-                  className="h-8 text-sm"
-                  placeholder="e.g. First National Bank"
-                  value={bank.bank_name}
-                  onChange={(e) => setBank({ ...bank, bank_name: e.target.value })}
-                />
+                <BankSelect value={bank.bank_name} onChange={name => setBank({ ...bank, bank_name: name })} />
               </div>
               <div>
                 <Label className="text-muted-foreground text-xs uppercase">Account Name</Label>

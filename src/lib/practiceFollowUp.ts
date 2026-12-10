@@ -6,7 +6,7 @@ type Doctor = { profile_id: string; license_number: string | null; bank_name: st
 const accountKey = (value: string | null) => (value || "").replace(/\s/g, "");
 export const maskedAccount = (value: string | null) => value ? `•••• ${accountKey(value).slice(-4)}` : "Missing";
 
-export function practiceFollowUp(practices: Practice[], doctors: Doctor[]) {
+export function practiceFollowUp<T extends Practice>(practices: T[], doctors: Doctor[]) {
   return practices.map(practice => {
     const doctor = doctors.find(row => row.profile_id === practice.owner_id);
     const duplicateEmails = practices.filter(row => row.id !== practice.id && !!practice.email.trim() && row.email.trim().toLowerCase() === practice.email.trim().toLowerCase()).map(row => row.practice_name);
