@@ -17,7 +17,7 @@ import type { User as SupaUser } from "@supabase/supabase-js";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { functionErrorMessage } from "@/lib/functionError";
 import BankSelect from "@/components/banking/BankSelect";
-import { comparableBankName, universalBranchCode } from "@/lib/southAfricanBanks";
+import { existingPaystackBankCode, universalBranchCode } from "@/lib/southAfricanBanks";
 
 type BankResolution = {
   account_name: string;
@@ -136,7 +136,7 @@ const DoctorBilling = ({ user }: DoctorBillingProps) => {
         doctor_id: user.id,
         bank_name: billing.bank_name,
         account_number: billing.account_number,
-        bank_code: comparableBankName(billing.bank_name) === comparableBankName(doctorBank?.bank_name) ? doctorBank?.payout_bank_code || undefined : undefined,
+        bank_code: existingPaystackBankCode(billing.bank_name, doctorBank?.bank_name, doctorBank?.payout_bank_code),
       },
     });
     setSaving(false);

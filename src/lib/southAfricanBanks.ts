@@ -23,6 +23,9 @@ export function getSouthAfricanBank(name: string | null | undefined) {
 }
 export const universalBranchCode = (name: string | null | undefined) => getSouthAfricanBank(name)?.branchCode || "";
 export const comparableBankName = (name: string | null | undefined) => key(getSouthAfricanBank(name)?.name || name);
+export function existingPaystackBankCode(selectedBank: string, savedBank: string | null | undefined, savedCode: string | null | undefined) {
+  return comparableBankName(selectedBank) === comparableBankName(savedBank) ? savedCode || undefined : undefined;
+}
 
 export function copyDoctorBank(doctor: { bank_name?: string | null; account_name?: string | null; account_number?: string | null }) {
   return {
