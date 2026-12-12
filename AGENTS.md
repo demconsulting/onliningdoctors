@@ -26,3 +26,6 @@
 - Practice registration derives read-only owner identity from the verified doctor; preserve legacy practice number/BHF columns and use the BHF value for both unless a separate number is supplied.
 - South African bank controls share src/lib/southAfricanBanks.ts and BankSelect; universal EFT branch codes are not Paystack provider codes, which remain server-resolved.
 - Admin owner/practice comparisons use existing authorized doctor/practice reads, mask account numbers and flag deliberate bank differences without automatically changing saved data.
+
+- Weekly availability saves use the owner-scoped transactional save RPC and database exclusion constraint; frontend day validation shares availabilityValidation.ts so failed saves preserve schedules and concurrent writes cannot overlap. Visit duration stays independent of booking start spacing.
+- Doctor overview completion is capped below 90% without active weekly availability, and missing availability remains visible among next actions.

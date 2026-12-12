@@ -1,3 +1,4 @@
+import { availabilityAwareCompletion } from "@/lib/availabilityValidation";
 import { formatAppTime } from "@/lib/datetime";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -65,7 +66,7 @@ const DoctorOverview = ({ user, doctorCountry, onNavigateTab }: Props) => {
           .eq("doctor_id", user.id)
           .eq("status", "success")
           .gte("created_at", monthStart),
-        supabase.from("doctor_availability").select("id").eq("doctor_id", user.id).limit(1),
+        supabase.from("doctor_availability").select("id").eq("doctor_id", user.id).eq("is_available", true).limit(1),
         supabase.rpc("get_doctor_booking_options" as any, { _doctor_id: user.id }).maybeSingle(),
       ]);
       setBookingOptions(bookingOptionsFromRpc(optionsRes.data as any));
@@ -119,8 +120,8 @@ const DoctorOverview = ({ user, doctorCountry, onNavigateTab }: Props) => {
     ];
     const done = checks.filter(c => c.ok).length;
     return {
-      pct: Math.round((done / checks.length) * 100),
-      missing: checks.filter(c => !c.ok).slice(0, 3).map(({ label, tab }) => ({ label, tab })),
+      pct: availabilityAwareCompletion(done, checks.length, hasAvailability),
+      missing: checks.filter(c => !c.ok).sort((a, b) => Number(b.tab === "availability") - Number(a.tab === "availability")).slice(0, 3).map(({ label, tab }) => ({ label, tab })),
     };
   }, [profile, doctor, hasAvailability, hasPricing]);
 

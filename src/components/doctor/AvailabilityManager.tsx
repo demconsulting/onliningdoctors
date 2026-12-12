@@ -8,6 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loader2, Clock, Save, Plus, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { validateAvailabilityDay } from "@/lib/availabilityValidation";
 import type { User } from "@supabase/supabase-js";
 
 // Generate time options in 30-min increments from 00:00 to 23:30
@@ -61,7 +62,7 @@ const AvailabilityManager = ({ user }: AvailabilityManagerProps) => {
       .then(({ data }) => {
         if (data && data.length > 0) {
           const grouped: DayConfig[] = DAYS.map((_, i) => {
-            const dayRows = data.filter(d => d.day_of_week === i);
+            const dayRows = data.filter(d => d.day_of_week === i && d.is_available);
             if (dayRows.length > 0) {
               return {
                 is_enabled: true,
@@ -118,11 +119,12 @@ const AvailabilityManager = ({ user }: AvailabilityManagerProps) => {
     );
   };
 
+  const dayErrors = days.map(day => day.is_enabled ? validateAvailabilityDay(day.ranges) : null);
+
   const handleSave = async () => {
+    if (dayErrors.some(Boolean)) return;
     setSaving(true);
 
-    // Delete existing then re-insert
-    await supabase.from("doctor_availability").delete().eq("doctor_id", user.id);
 
     const rows: {
       doctor_id: string;
@@ -149,13 +151,11 @@ const AvailabilityManager = ({ user }: AvailabilityManagerProps) => {
       });
     });
 
-    if (rows.length > 0) {
-      const { error } = await supabase.from("doctor_availability").insert(rows);
-      if (error) {
-        toast({ variant: "destructive", title: "Error saving availability", description: error.message });
-        setSaving(false);
-        return;
-      }
+    const { error } = await supabase.rpc("save_my_doctor_availability", { _ranges: rows });
+    if (error) {
+      toast({ variant: "destructive", title: "Error saving availability", description: error.code === "23P01" ? "Time ranges overlap on the same day. Your previous schedule has not changed." : error.message });
+      setSaving(false);
+      return;
     }
 
     setSaving(false);
@@ -181,7 +181,7 @@ const AvailabilityManager = ({ user }: AvailabilityManagerProps) => {
         {days.map((day, dayIdx) => (
           <div key={dayIdx} className="rounded-lg border border-border p-4 space-y-3">
             <div className="flex items-center gap-3">
-              <Switch checked={day.is_enabled} onCheckedChange={(v) => toggleDay(dayIdx, v)} />
+              <Switch aria-label={`Enable ${DAYS[dayIdx]}`} checked={day.is_enabled} onCheckedChange={(v) => toggleDay(dayIdx, v)} />
               <span className="text-sm font-medium text-foreground w-24">{DAYS[dayIdx]}</span>
               {day.is_enabled && (
                 <span className="text-xs text-muted-foreground">
@@ -197,7 +197,7 @@ const AvailabilityManager = ({ user }: AvailabilityManagerProps) => {
                     <div className="space-y-1">
                       <Label className="text-xs">Start</Label>
                       <Select value={range.start_time} onValueChange={(v) => updateRange(dayIdx, rangeIdx, { start_time: v })}>
-                        <SelectTrigger className="w-[130px]">
+                        <SelectTrigger aria-label={`${DAYS[dayIdx]} range ${rangeIdx + 1} start`} className="w-[130px]">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -210,7 +210,7 @@ const AvailabilityManager = ({ user }: AvailabilityManagerProps) => {
                     <div className="space-y-1">
                       <Label className="text-xs">End</Label>
                       <Select value={range.end_time} onValueChange={(v) => updateRange(dayIdx, rangeIdx, { end_time: v })}>
-                        <SelectTrigger className="w-[130px]">
+                        <SelectTrigger aria-label={`${DAYS[dayIdx]} range ${rangeIdx + 1} end`} className="w-[130px]">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -224,7 +224,8 @@ const AvailabilityManager = ({ user }: AvailabilityManagerProps) => {
                       <Label className="text-xs">Slot (min)</Label>
                       <Input
                         type="number"
-                        min={10}
+                        aria-label={`${DAYS[dayIdx]} range ${rangeIdx + 1} visit duration`}
+                        min={1}
                         max={120}
                         value={range.slot_duration_minutes}
                         onChange={(e) => updateRange(dayIdx, rangeIdx, { slot_duration_minutes: Number(e.target.value) })}
@@ -237,6 +238,7 @@ const AvailabilityManager = ({ user }: AvailabilityManagerProps) => {
                         variant="ghost"
                         size="icon"
                         className="h-9 w-9 text-destructive hover:text-destructive"
+                        aria-label={`Remove ${DAYS[dayIdx]} range ${rangeIdx + 1}`}
                         onClick={() => removeRange(dayIdx, rangeIdx)}
                       >
                         <Trash2 className="h-4 w-4" />
@@ -253,11 +255,12 @@ const AvailabilityManager = ({ user }: AvailabilityManagerProps) => {
                 >
                   <Plus className="h-3.5 w-3.5" /> Add time range
                 </Button>
+                {dayErrors[dayIdx] && <p role="alert" className="text-sm text-destructive">{dayErrors[dayIdx]}</p>}
               </div>
             )}
           </div>
         ))}
-        <Button onClick={handleSave} disabled={saving} className="gap-2 gradient-primary border-0 text-primary-foreground">
+        <Button onClick={handleSave} disabled={saving || dayErrors.some(Boolean)} className="gap-2 gradient-primary border-0 text-primary-foreground">
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
           Save Availability
         </Button>

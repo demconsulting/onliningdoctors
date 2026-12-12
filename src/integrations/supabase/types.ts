@@ -8026,6 +8026,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      save_my_doctor_availability: {
+        Args: { _ranges: Json }
+        Returns: undefined
+      }
       search_approved_practices: {
         Args: { _q?: string }
         Returns: {
