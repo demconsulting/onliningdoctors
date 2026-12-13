@@ -8040,6 +8040,18 @@ export type Database = {
           practice_number: string
         }[]
       }
+      submit_patient_identity: {
+        Args: {
+          _file_name: string
+          _file_path: string
+          _file_size: number
+          _id_country_code: string
+          _id_number: string
+          _id_type: string
+          _mime_type: string
+        }
+        Returns: string
+      }
       user_delete_dependencies: { Args: { _user_id: string }; Returns: Json }
       verify_prescription: {
         Args: { _token: string }

@@ -4,25 +4,26 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ShieldCheck, ShieldAlert, Clock, XCircle, Loader2 } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
-
-type Status = "not_uploaded" | "pending" | "verified" | "rejected";
+import type { IdentityStatus } from "@/lib/patientIdentity";
 
 interface Props {
   user: User;
-  onGoToDocuments?: () => void;
+  onVerifyIdentity: () => void;
+  refreshKey?: number;
 }
 
-const IdentityVerificationCard = ({ user, onGoToDocuments }: Props) => {
-  const [status, setStatus] = useState<Status | null>(null);
+const IdentityVerificationCard = ({ user, onVerifyIdentity, refreshKey = 0 }: Props) => {
+  const [status, setStatus] = useState<IdentityStatus | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    setStatus(null);
     (async () => {
       const { data } = await supabase.rpc("get_patient_id_verification_status", { _user: user.id });
-      if (!cancelled) setStatus((data as Status) || "not_uploaded");
+      if (!cancelled) setStatus((data as IdentityStatus) || "not_uploaded");
     })();
     return () => { cancelled = true; };
-  }, [user.id]);
+  }, [user.id, refreshKey]);
 
   if (status === null) {
     return (
@@ -34,33 +35,53 @@ const IdentityVerificationCard = ({ user, onGoToDocuments }: Props) => {
     );
   }
 
-  const cfg: Record<Status, { icon: any; label: string; tone: string; help: string; cta?: string }> = {
-    verified:     { icon: ShieldCheck, label: "Verified",            tone: "text-emerald-700 dark:text-emerald-400 bg-emerald-500/10", help: "Your identity is verified. Referral payouts are enabled." },
-    pending:      { icon: Clock,       label: "Pending verification", tone: "text-amber-700 dark:text-amber-400 bg-amber-500/10",        help: "We're reviewing your document. This usually takes 1–2 business days.", cta: "View documents" },
-    rejected:     { icon: XCircle,     label: "Rejected",             tone: "text-destructive bg-destructive/10",                        help: "Your document was rejected. Please upload a clearer ID or passport.",   cta: "Re-upload" },
-    not_uploaded: { icon: ShieldAlert, label: "Required",             tone: "text-destructive bg-destructive/10",                        help: "Upload your South African ID or passport to enable payouts and full access.", cta: "Upload ID" },
+  const cfg: Record<IdentityStatus, { icon: typeof ShieldCheck; label: string; tone: string; help: string; cta?: string }> = {
+    verified: {
+      icon: ShieldCheck,
+      label: "Verified",
+      tone: "text-primary bg-primary/10",
+      help: "Your identity has been verified.",
+    },
+    pending: {
+      icon: Clock,
+      label: "Under review",
+      tone: "text-primary bg-primary/10",
+      help: "Your ID has been submitted. You don’t need to upload it again.",
+    },
+    rejected: {
+      icon: XCircle,
+      label: "Action needed",
+      tone: "text-destructive bg-destructive/10",
+      help: "Your previous ID was rejected. Submit a clearer ID or passport.",
+      cta: "Submit again",
+    },
+    not_uploaded: {
+      icon: ShieldAlert,
+      label: "Required",
+      tone: "text-destructive bg-destructive/10",
+      help: "Verify your identity to book consultations and receive prescriptions.",
+      cta: "Verify your identity",
+    },
   };
-  const c = cfg[status];
-  const Icon = c.icon;
+  const current = cfg[status];
+  const Icon = current.icon;
 
   return (
     <Card>
-      <CardContent className="flex items-center justify-between gap-4 py-4 flex-wrap">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className={`flex h-10 w-10 items-center justify-center rounded-full ${c.tone}`}>
+      <CardContent className="flex flex-wrap items-center justify-between gap-4 py-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${current.tone}`}>
             <Icon className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <p className="font-display text-sm font-semibold text-foreground">Identity Verification</p>
+            <p className="font-display text-sm font-semibold text-foreground">Identity verification</p>
             <p className="text-xs text-muted-foreground">
-              Status: <span className="font-medium text-foreground">{c.label}</span> — {c.help}
+              Status: <span className="font-medium text-foreground">{current.label}</span> — {current.help}
             </p>
           </div>
         </div>
-        {c.cta && onGoToDocuments && (
-          <Button size="sm" variant={status === "verified" ? "outline" : "default"} onClick={onGoToDocuments}>
-            {c.cta}
-          </Button>
+        {current.cta && (
+          <Button size="sm" onClick={onVerifyIdentity}>{current.cta}</Button>
         )}
       </CardContent>
     </Card>

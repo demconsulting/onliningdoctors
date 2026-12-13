@@ -15,9 +15,10 @@ import { PROFILE_COLUMNS } from "@/lib/profileColumns";
 
 interface ProfileEditProps {
   user: User;
+  onVerifyIdentity: () => void;
 }
 
-const ProfileEdit = ({ user }: ProfileEditProps) => {
+const ProfileEdit = ({ user, onVerifyIdentity }: ProfileEditProps) => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const { toast } = useToast();
@@ -31,18 +32,11 @@ const ProfileEdit = ({ user }: ProfileEditProps) => {
     city: "",
     state: "",
     country: "",
-    id_type: "",
-    id_number: "",
-    id_country_code: "",
   });
 
   useEffect(() => {
     const load = async () => {
-      const [{ data }, { data: identity }] = await Promise.all([
-        supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", user.id).single(),
-        (supabase.rpc as any)("get_my_identity"),
-      ]);
-      const ident = Array.isArray(identity) ? identity[0] : identity;
+      const { data } = await supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", user.id).single();
       if (data) {
         const d = data as any;
         setAvatarUrl(d.avatar_url || null);
@@ -55,9 +49,6 @@ const ProfileEdit = ({ user }: ProfileEditProps) => {
           city: d.city || "",
           state: d.state || "",
           country: d.country || "",
-          id_type: ident?.id_type || "",
-          id_number: ident?.id_number || "",
-          id_country_code: ident?.id_country_code || d.id_country_code || "",
         });
       }
       setLoading(false);
@@ -142,31 +133,12 @@ const ProfileEdit = ({ user }: ProfileEditProps) => {
             onCityChange={(v) => setProfile((prev) => ({ ...prev, city: v }))}
           />
         </div>
-        <div className="rounded-lg border border-border p-3 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4">
           <div>
-            <p className="text-sm font-medium text-foreground">National ID / Passport</p>
-            <p className="text-xs text-muted-foreground">Used only to securely match you to existing doctor practice records. Stored privately.</p>
+            <p className="text-sm font-medium text-foreground">Identity verification</p>
+            <p className="text-xs text-muted-foreground">Manage your ID details and private identity document in one secure step.</p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="space-y-2">
-              <Label>ID Type</Label>
-              <Select value={profile.id_type} onValueChange={(v) => setProfile({ ...profile, id_type: v })}>
-                <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="national_id">National ID</SelectItem>
-                  <SelectItem value="passport">Passport</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Country (issuing)</Label>
-              <Input value={profile.id_country_code} onChange={(e) => setProfile({ ...profile, id_country_code: e.target.value })} placeholder="e.g. ZA" />
-            </div>
-            <div className="space-y-2">
-              <Label>ID / Passport Number</Label>
-              <Input value={profile.id_number} onChange={(e) => setProfile({ ...profile, id_number: e.target.value })} />
-            </div>
-          </div>
+          <Button type="button" variant="outline" onClick={onVerifyIdentity}>Verify your identity</Button>
         </div>
         <Button onClick={handleSave} disabled={saving} className="gap-2 gradient-primary border-0 text-primary-foreground">
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}

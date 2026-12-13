@@ -12,6 +12,7 @@ import AppointmentList from "@/components/patient/AppointmentList";
 import ReviewPromptBanner from "@/components/patient/ReviewPromptBanner";
 import PracticePatientLinkPrompt from "@/components/patient/PracticePatientLinkPrompt";
 import IdentityVerificationCard from "@/components/patient/IdentityVerificationCard";
+import PatientIdentityDialog from "@/components/patient/PatientIdentityDialog";
 import { attachPendingReferral } from "@/lib/referral";
 
 const BookAppointment = lazy(() => import("@/components/patient/BookAppointment"));
@@ -37,6 +38,8 @@ const Dashboard = () => {
   const preselectDoctorId = searchParams.get("doctor");
   const [activeTab, setActiveTab] = useState(searchParams.get("tab") || "appointments");
   const [appointmentsRefreshKey, setAppointmentsRefreshKey] = useState(0);
+  const [identityOpen, setIdentityOpen] = useState(false);
+  const [identityRefreshKey, setIdentityRefreshKey] = useState(0);
 
   const { toast } = useToast();
 
@@ -118,7 +121,11 @@ const Dashboard = () => {
         <ReviewPromptBanner user={user} onSwitchToAppointments={() => setActiveTab("appointments")} />
         <PracticePatientLinkPrompt user={user} />
         <div className="mb-4 sm:mb-6">
-          <IdentityVerificationCard user={user} onGoToDocuments={() => setActiveTab("documents")} />
+          <IdentityVerificationCard
+            user={user}
+            onVerifyIdentity={() => setIdentityOpen(true)}
+            refreshKey={identityRefreshKey}
+          />
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4 sm:space-y-6">
@@ -166,7 +173,7 @@ const Dashboard = () => {
           </TabsContent>
           <TabsContent value="profile">
             <Suspense fallback={<TabFallback />}>
-              <ProfileEdit user={user} />
+              <ProfileEdit user={user} onVerifyIdentity={() => setIdentityOpen(true)} />
             </Suspense>
           </TabsContent>
           <TabsContent value="medical">
@@ -191,6 +198,12 @@ const Dashboard = () => {
           </TabsContent>
         </Tabs>
       </main>
+      <PatientIdentityDialog
+        user={user}
+        open={identityOpen}
+        onOpenChange={setIdentityOpen}
+        onSubmitted={() => setIdentityRefreshKey((key) => key + 1)}
+      />
       <Footer />
     </div>
   );
