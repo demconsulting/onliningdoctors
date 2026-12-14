@@ -1,5 +1,5 @@
 # Current tasks
-- Real signed-in patient identity submission and under-review refresh remain blocked by unavailable external Supabase test sessions; simulated browser and database checks are required.
+- Real signed-in patient identity submission and under-review refresh remain blocked by unavailable external Supabase test sessions; simulated browser and rolled-back patient-permission database checks passed.
 - Real signed-in practice registration and admin follow-up checks remain blocked by unavailable external Supabase test sessions; simulated browser and temporary-record rule checks passed.
 - Real signed-in doctor/admin HPCSA save and approval checks remain blocked by unavailable external Supabase test sessions.
 - Real signed-in patient booking, prescription and payment journeys remain blocked by unavailable external Supabase test sessions.
