@@ -13,6 +13,12 @@ import SuggestionChips from "@/components/shared/SuggestionChips";
 
 interface MedicalInfoProps {
   user: User;
+  /** When set, edits this dependant's medical information (guardian-managed). */
+  dependentId?: string | null;
+  /** Prefilled emergency contact when none is saved yet (the guardian for dependants). */
+  defaultEmergencyContact?: { name: string; phone: string };
+  title?: string;
+  onSaved?: () => void;
 }
 
 const COMMON_ALLERGIES = [
@@ -32,10 +38,10 @@ const COMMON_MEDICATIONS = [
   "Insulin", "Salbutamol Inhaler", "None"
 ];
 
-const MedicalInfo = ({ user }: MedicalInfoProps) => {
+const MedicalInfo = ({ user, dependentId = null, defaultEmergencyContact, title = "Medical Information", onSaved }: MedicalInfoProps) => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [exists, setExists] = useState(false);
+  const [rowId, setRowId] = useState<string | null>(null);
   const { toast } = useToast();
   const [info, setInfo] = useState({
     blood_type: "",
@@ -49,14 +55,12 @@ const MedicalInfo = ({ user }: MedicalInfoProps) => {
   });
 
   useEffect(() => {
-    supabase
-      .from("patient_medical_info")
-      .select("*")
-      .eq("patient_id", user.id)
-      .maybeSingle()
-      .then(({ data }) => {
+    let q = (supabase as any).from("patient_medical_info").select("*").eq("patient_id", user.id);
+    q = dependentId ? q.eq("dependent_id", dependentId) : q.is("dependent_id", null);
+    q.maybeSingle()
+      .then(({ data }: any) => {
         if (data) {
-          setExists(true);
+          setRowId(data.id);
           setInfo({
             blood_type: data.blood_type || "",
             allergies: data.allergies || "",
@@ -68,9 +72,17 @@ const MedicalInfo = ({ user }: MedicalInfoProps) => {
             weight_kg: data.weight_kg?.toString() || "",
           });
         }
+        if (defaultEmergencyContact) {
+          setInfo((prev) => ({
+            ...prev,
+            emergency_contact_name: prev.emergency_contact_name || defaultEmergencyContact.name,
+            emergency_contact_phone: prev.emergency_contact_phone || defaultEmergencyContact.phone,
+          }));
+        }
         setLoading(false);
       });
-  }, [user.id]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user.id, dependentId]);
 
   const toggleChipInField = (field: "allergies" | "chronic_conditions" | "current_medications", chip: string) => {
     const current = info[field]
@@ -96,6 +108,7 @@ const MedicalInfo = ({ user }: MedicalInfoProps) => {
     setSaving(true);
     const payload = {
       patient_id: user.id,
+      dependent_id: dependentId,
       blood_type: info.blood_type || null,
       allergies: info.allergies || null,
       chronic_conditions: info.chronic_conditions || null,
@@ -106,16 +119,25 @@ const MedicalInfo = ({ user }: MedicalInfoProps) => {
       weight_kg: info.weight_kg ? parseFloat(info.weight_kg) : null,
     };
 
-    const { error } = exists
-      ? await supabase.from("patient_medical_info").update(payload).eq("patient_id", user.id)
-      : await supabase.from("patient_medical_info").insert(payload);
+    const table = (supabase as any).from("patient_medical_info");
+    const { data, error } = rowId
+      ? await table.update(payload).eq("id", rowId).select("id").single()
+      : await table.insert(payload).select("id").single();
+    if (!error && dependentId) {
+      // Keep the dependant summary used in consultation history in step.
+      await supabase.from("dependents").update({
+        allergies: payload.allergies, chronic_conditions: payload.chronic_conditions,
+        emergency_contact_name: payload.emergency_contact_name, emergency_contact_phone: payload.emergency_contact_phone,
+      }).eq("id", dependentId);
+    }
 
     setSaving(false);
     if (error) {
       toast({ variant: "destructive", title: "Error", description: error.message });
     } else {
-      setExists(true);
+      setRowId(data.id);
       toast({ title: "Medical info saved" });
+      onSaved?.();
     }
   };
 
@@ -125,7 +147,7 @@ const MedicalInfo = ({ user }: MedicalInfoProps) => {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 font-display">
-          <HeartPulse className="h-5 w-5 text-primary" /> Medical Information
+          <HeartPulse className="h-5 w-5 text-primary" /> {title}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">

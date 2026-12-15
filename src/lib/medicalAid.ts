@@ -39,3 +39,18 @@ export function validateMedicalAidForm(f: MedicalAidForm): string | null {
   if (!f.consent_to_share_with_scheme) return "Please tick the consent box";
   return null;
 }
+
+/** Dependant on the main member's scheme: copy scheme details, keep the dependant's own code. */
+export function sameSchemeForm(
+  main: { scheme_name: string; plan: string | null; membership_number: string },
+  member: { full_name: string | null; id_number: string | null; date_of_birth: string | null },
+  dependentCode: string,
+  consent: boolean,
+): MedicalAidForm {
+  return {
+    scheme_name: main.scheme_name, plan: main.plan || "", membership_number: main.membership_number,
+    dependent_code: dependentCode, is_main_member: false,
+    main_member_name: member.full_name || "", main_member_id_number: member.id_number || "",
+    main_member_dob: member.date_of_birth || "", consent_to_share_with_scheme: consent,
+  };
+}

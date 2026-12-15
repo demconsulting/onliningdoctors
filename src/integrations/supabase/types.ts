@@ -1001,7 +1001,6 @@ export type Database = {
           invitation_sent_at: string | null
           invitation_status: string
           invitation_token: string | null
-          is_minor: boolean
           linked_user_id: string | null
           medical_notes: string | null
           phone: string | null
@@ -1028,7 +1027,6 @@ export type Database = {
           invitation_sent_at?: string | null
           invitation_status?: string
           invitation_token?: string | null
-          is_minor?: boolean
           linked_user_id?: string | null
           medical_notes?: string | null
           phone?: string | null
@@ -1054,7 +1052,6 @@ export type Database = {
           invitation_sent_at?: string | null
           invitation_status?: string
           invitation_token?: string | null
-          is_minor?: boolean
           linked_user_id?: string | null
           medical_notes?: string | null
           phone?: string | null
@@ -3946,6 +3943,7 @@ export type Database = {
           chronic_conditions: string | null
           created_at: string
           current_medications: string | null
+          dependent_id: string | null
           emergency_contact_name: string | null
           emergency_contact_phone: string | null
           height_cm: number | null
@@ -3961,6 +3959,7 @@ export type Database = {
           chronic_conditions?: string | null
           created_at?: string
           current_medications?: string | null
+          dependent_id?: string | null
           emergency_contact_name?: string | null
           emergency_contact_phone?: string | null
           height_cm?: number | null
@@ -3975,6 +3974,7 @@ export type Database = {
           chronic_conditions?: string | null
           created_at?: string
           current_medications?: string | null
+          dependent_id?: string | null
           emergency_contact_name?: string | null
           emergency_contact_phone?: string | null
           height_cm?: number | null
@@ -3985,9 +3985,16 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "patient_medical_info_dependent_id_fkey"
+            columns: ["dependent_id"]
+            isOneToOne: false
+            referencedRelation: "dependents"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "patient_medical_info_patient_id_fkey"
             columns: ["patient_id"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
@@ -7938,6 +7945,10 @@ export type Database = {
       }
       owns_medical_aid_row: {
         Args: { _dependent: string; _patient: string }
+        Returns: boolean
+      }
+      owns_medical_info_row: {
+        Args: { _dependent_id: string; _patient_id: string }
         Returns: boolean
       }
       owns_np_project: {
