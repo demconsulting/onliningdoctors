@@ -5,7 +5,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 interface Specialty {
   id: string;
   name: string;
-  icon: string | null;
 }
 
 interface DoctorsFiltersProps {

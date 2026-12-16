@@ -16,6 +16,7 @@ interface Doctor {
   experience_years: number | null;
   rating: number | null;
   total_reviews: number | null;
+  specialty_id?: string | null;
   is_available: boolean | null;
   next_available_at?: string | null;
   title: string | null;
@@ -165,23 +166,24 @@ const DoctorCardNew = ({ doctor, onBookNextAvailable }: DoctorCardNewProps) => {
         </div>
 
         {/* Action Buttons */}
-        <div className="flex gap-2 pt-1">
+        <div className="space-y-2 pt-1">
           {!booking.bookable ? (
-            <Button disabled className="flex-1" size="default" variant="secondary">Coming soon</Button>
+            <Button disabled className="w-full" size="default" variant="secondary">Coming soon</Button>
           ) : isAvailable || doctor.next_available_at ? (
             <Button
               onClick={() => onBookNextAvailable?.(doctor)}
-              className="flex-1 gradient-primary border-0 text-primary-foreground shadow-md shadow-primary/10"
+              className="w-full gradient-primary border-0 text-primary-foreground shadow-md shadow-primary/10"
               size="default"
+              aria-label={`Book ${displayName}`}
             >
-              {isAvailable ? "Book Now" : "Book Next Available"}
+              Book
             </Button>
           ) : (
-            <Button disabled className="flex-1" size="default" variant="secondary">No appointments available</Button>
+            <Button disabled className="w-full" size="default" variant="secondary">No appointments available</Button>
           )}
-          <Button asChild variant="outline" size="default">
-            <Link to={`/doctors/${doctor.slug || doctor.profile_id}`}>Profile</Link>
-          </Button>
+          <Link to={`/doctors/${doctor.slug || doctor.profile_id}`} className="block text-center text-sm font-medium text-primary hover:underline">
+            View profile
+          </Link>
         </div>
       </CardContent>
     </Card>

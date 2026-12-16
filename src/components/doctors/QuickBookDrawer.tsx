@@ -7,7 +7,6 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, CalendarClock, User as UserIcon, ShieldCheck, CreditCard, HeartPulse, Clock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -19,6 +18,9 @@ import type { Doctor } from "./DoctorCardNew";
 import { fetchDoctorSlots, type DoctorSlot } from "@/lib/doctorSlots";
 import { bookingOptionsFromDoctor } from "@/lib/bookingOptions";
 import { functionErrorMessage } from "@/lib/functionError";
+import ConsentCheckboxes from "@/components/patient/ConsentCheckboxes";
+import BookingSummaryCard from "@/components/patient/BookingSummaryCard";
+import { bookingPeople, bookingSummary } from "@/lib/bookingFlow";
 
 interface QuickBookDrawerProps {
   doctor: Doctor | null;
@@ -42,6 +44,7 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [userName, setUserName] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [availableSlots, setAvailableSlots] = useState<DoctorSlot[]>([]);
@@ -52,6 +55,8 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
   const [reason, setReason] = useState("");
   const [payMethod, setPayMethod] = useState<"card" | "medical_aid">("card");
   const [reservationId, setReservationId] = useState<string | null>(null);
+  const [consentGranted, setConsentGranted] = useState(false);
+  const handleConsentChange = useCallback((granted: boolean) => setConsentGranted(granted), []);
 
   // Reset state when reopening
   useEffect(() => {
@@ -82,6 +87,7 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
       }
       setUserId(user.id);
       setUserEmail(user.email ?? null);
+      setUserName((user.user_metadata?.full_name as string | undefined)?.trim() || null);
       setCheckingAuth(false);
       setLoading(true);
       setAvailableSlots([]);
@@ -100,7 +106,7 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
         if (!cancelled) setLoading(false);
       }
 
-      // Only the server-derived options may enable a payment path.
+      // Only the server-derived options may enable a payment path; medical aid needs a supported scheme.
       setPayMethod(doctor.card_payment === true ? "card" : "medical_aid");
     })();
     return () => { cancelled = true; };
@@ -157,14 +163,20 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
       return;
     }
     if (payMethod === "medical_aid") {
-      // Medical aid flow is more involved — hand off to the full booking page.
+      // Medical aid needs the doctor's approval — continue on the full booking page with this doctor and time.
       const params = new URLSearchParams();
-      params.set("book", doctor.profile_id);
+      params.set("tab", "book");
+      params.set("doctor", doctor.profile_id);
       params.set("at", selectedStart.toISOString());
       params.set("method", "medical_aid");
       navigate(`/dashboard?${params.toString()}`);
       return;
     }
+    if (!consentGranted) {
+      toast({ variant: "destructive", title: "Please tick the consent boxes to continue" });
+      return;
+    }
+    if ((window as any).__storePatientConsent) await (window as any).__storePatientConsent();
     setSubmitting(true);
     const selectedSlot = slots.find(slot => slot.startAt.getTime() === selectedStart.getTime());
     if (!selectedSlot) { setSubmitting(false); return; }
@@ -266,6 +278,8 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
   const summaryLabel = selectedStart
     ? `${appRelativeDay(selectedStart)}, ${formatAppTime(selectedStart, "HH:mm")}`
     : null;
+  const people = bookingPeople(dependents);
+  const patientLabel = forWhom === "self" ? userName || "You" : people.find((p) => p.value === forWhom)?.label ?? "You";
 
   return (
     <Sheet open={open} onOpenChange={handleClose}>
@@ -319,18 +333,26 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
             </div>
           ) : (
             <>
-              {dependents.length > 0 && (
+              {people.length > 1 && (
                 <div className="space-y-2">
-                  <Label>Who is this consultation for?</Label>
-                  <Select value={forWhom} onValueChange={setForWhom}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="self">Myself</SelectItem>
-                      {dependents.map((d) => (
-                        <SelectItem key={d.id} value={d.id}>{d.full_name} ({d.relationship})</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Label id="quick-book-who">Who is this consultation for?</Label>
+                  <div role="radiogroup" aria-labelledby="quick-book-who" className="flex flex-wrap gap-2">
+                    {people.map((person) => (
+                      <button
+                        key={person.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={forWhom === person.value}
+                        onClick={() => setForWhom(person.value)}
+                        className={cn(
+                          "rounded-full border px-3 py-1.5 text-sm font-medium transition-colors",
+                          forWhom === person.value ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:border-primary/40"
+                        )}
+                      >
+                        {person.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
 
@@ -416,22 +438,23 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
                 />
               </div>
 
-              <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Doctor</span>
-                  <span className="font-medium">{displayName}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Date &amp; time</span>
-                  <span className="font-medium">{summaryLabel || "—"}</span>
-                </div>
-                {fee > 0 && (
-                  <div className="flex items-center justify-between pt-1 border-t border-primary/10 mt-2">
-                    <span className="text-muted-foreground">Amount</span>
-                    <span className="font-bold text-foreground">{formatCurrency(fee, doctorCountry)}</span>
-                  </div>
+              <div className="space-y-2">
+                <Label>Summary</Label>
+                <BookingSummaryCard
+                  doctorName={displayName}
+                  patientName={patientLabel}
+                  startAt={selectedStart}
+                  summary={payMethod === "card" ? bookingSummary({ method: "card", privateFee: fee, payoutReady: booking.payoutReady }) : null}
+                  doctorCountry={doctorCountry}
+                />
+                {payMethod === "medical_aid" && (
+                  <p className="text-xs text-muted-foreground">Your medical aid details and the amount you pay are confirmed on the next step.</p>
                 )}
               </div>
+
+              {payMethod === "card" && userId && (
+                <ConsentCheckboxes userId={userId} onConsentGiven={handleConsentChange} />
+              )}
 
               <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <ShieldCheck className="h-3.5 w-3.5" /> Secure booking · POPIA compliant · Slot held for 5 minutes
@@ -445,7 +468,7 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
             <Button
               className="w-full gradient-primary border-0 text-primary-foreground"
               size="lg"
-              disabled={!selectedStart || submitting}
+              disabled={!selectedStart || submitting || (payMethod === "card" && !consentGranted)}
               onClick={handleConfirm}
             >
               {submitting ? (
@@ -453,9 +476,9 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
               ) : payMethod === "medical_aid" ? (
                 "Continue with Medical Aid"
               ) : fee > 0 ? (
-                <>Confirm &amp; Pay {formatCurrency(fee, doctorCountry)}</>
+                <>Pay {formatCurrency(fee, doctorCountry)}</>
               ) : (
-                "Confirm Booking"
+                "Confirm booking"
               )}
             </Button>
           </div>

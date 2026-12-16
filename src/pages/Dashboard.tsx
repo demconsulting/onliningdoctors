@@ -38,6 +38,9 @@ const Dashboard = () => {
   const preselectDoctorId = searchParams.get("doctor");
   const [activeTab, setActiveTab] = useState(searchParams.get("tab") || "appointments");
   const [appointmentsRefreshKey, setAppointmentsRefreshKey] = useState(0);
+  // A booking link opened while the dashboard is already showing still switches to the Book tab.
+  const requestedTab = searchParams.get("tab");
+  useEffect(() => { if (requestedTab) setActiveTab(requestedTab); }, [requestedTab]);
   const [identityOpen, setIdentityOpen] = useState(false);
   const [identityRefreshKey, setIdentityRefreshKey] = useState(0);
 
@@ -163,7 +166,7 @@ const Dashboard = () => {
 
           <TabsContent value="book">
             <Suspense fallback={<TabFallback />}>
-              <BookAppointment user={user} preselectDoctorId={preselectDoctorId} onBooked={() => setActiveTab("appointments")} />
+              <BookAppointment user={user} preselectDoctorId={preselectDoctorId} preselectAt={searchParams.get("at")} preselectMethod={searchParams.get("method")} onBooked={() => setActiveTab("appointments")} />
             </Suspense>
           </TabsContent>
           <TabsContent value="family">

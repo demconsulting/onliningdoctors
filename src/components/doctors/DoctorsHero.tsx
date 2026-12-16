@@ -1,12 +1,11 @@
-import { Video, Calendar } from "lucide-react";
+import { Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface DoctorsHeroProps {
-  onTalkNow: () => void;
-  onBookScheduled: () => void;
+  onSeeAvailableNow: () => void;
 }
 
-const DoctorsHero = ({ onTalkNow, onBookScheduled }: DoctorsHeroProps) => (
+const DoctorsHero = ({ onSeeAvailableNow }: DoctorsHeroProps) => (
   <section className="relative overflow-hidden border-b border-border bg-gradient-to-br from-background via-accent/30 to-primary/5 py-16 md:py-20">
     <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, hsl(var(--primary)) 1px, transparent 0)", backgroundSize: "32px 32px" }} />
     <div className="container relative mx-auto px-4 text-center">
@@ -24,13 +23,9 @@ const DoctorsHero = ({ onTalkNow, onBookScheduled }: DoctorsHeroProps) => (
         Connect with licensed doctors for fast, secure, non-emergency medical care anywhere in South Africa.
       </p>
       <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-        <Button size="lg" className="gradient-primary border-0 text-primary-foreground gap-2 px-8 text-base shadow-lg shadow-primary/20" onClick={onTalkNow}>
+        <Button size="lg" className="gradient-primary border-0 text-primary-foreground gap-2 px-8 text-base shadow-lg shadow-primary/20" onClick={onSeeAvailableNow}>
           <Video className="h-5 w-5" />
-          Talk to a Doctor Now
-        </Button>
-        <Button size="lg" variant="outline" className="gap-2 px-8 text-base" onClick={onBookScheduled}>
-          <Calendar className="h-5 w-5" />
-          Book a Scheduled Consultation
+          See who's available now
         </Button>
       </div>
     </div>

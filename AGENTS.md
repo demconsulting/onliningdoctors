@@ -29,3 +29,5 @@
 
 - Weekly availability saves use the owner-scoped transactional save RPC and database exclusion constraint; frontend day validation shares availabilityValidation.ts so failed saves preserve schedules and concurrent writes cannot overlap. Visit duration stays independent of booking start spacing.
 - Doctor overview completion is capped below 90% without active weekly availability, and missing availability remains visible among next actions.
+- Patient booking choices (people, bookable specialties, fee summary) come from src/lib/bookingFlow.ts and render through BookingSummaryCard in both the dashboard booking form and QuickBookDrawer, so the two entry points cannot disagree on totals or duplicates.
+- Navigation buttons use <Button asChild><Link/></Button>; never nest a button inside a link because the click is unreliable.

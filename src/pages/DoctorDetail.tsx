@@ -237,11 +237,11 @@ const DoctorDetail = () => {
               </div>
 
               {booking.bookable ? (
-                <Link to={`/dashboard?tab=book&doctor=${doctor.profile_id}`}>
-                  <Button size="lg" className="gap-2 gradient-primary border-0 text-primary-foreground shadow-lg">
+                <Button asChild size="lg" className="gap-2 gradient-primary border-0 text-primary-foreground shadow-lg">
+                  <Link to={`/dashboard?tab=book&doctor=${doctor.profile_id}`}>
                     <CalendarPlus className="h-5 w-5" /> Book Appointment
-                  </Button>
-                </Link>
+                  </Link>
+                </Button>
               ) : (
                 <Button size="lg" disabled variant="secondary">Coming soon</Button>
               )}
@@ -327,12 +327,12 @@ const DoctorDetail = () => {
                     <p className="text-sm font-medium text-primary">Next: {formatAppTime(new Date(availability[0].start_at), "EEE, MMM d, h:mm a")}</p>
                     <div className="grid grid-cols-2 gap-2">
                       {availability.slice(0, 8).map(slot => (
-                        <Link key={slot.start_at} to={`/doctors?book=${doctor.profile_id}&at=${encodeURIComponent(slot.start_at)}`}>
-                          <Button variant="outline" size="sm" className="w-full text-xs">{formatAppTime(new Date(slot.start_at), "EEE d, h:mm a")}</Button>
-                        </Link>
+                        <Button key={slot.start_at} asChild variant="outline" size="sm" className="w-full text-xs">
+                          <Link to={`/doctors?book=${doctor.profile_id}&at=${encodeURIComponent(slot.start_at)}`}>{formatAppTime(new Date(slot.start_at), "EEE d, h:mm a")}</Link>
+                        </Button>
                       ))}
                     </div>
-                    <p className="text-xs text-muted-foreground">Times shown in your local timezone.</p>
+                    <p className="text-xs text-muted-foreground">Times shown in South African time (SAST).</p>
                   </div>
                 )}
               </CardContent>
@@ -355,9 +355,6 @@ const DoctorDetail = () => {
                       {category.description && (
                         <p className="text-xs text-muted-foreground">{category.description}</p>
                       )}
-                      <Badge variant="outline" className="text-xs">
-                        Range: {formatCurrency(category.min_price, doctor.profile?.country)} – {formatCurrency(category.max_price, doctor.profile?.country)}
-                      </Badge>
                     </div>
                   </div>
                 ) : tiers.length > 0 ? (
@@ -385,11 +382,11 @@ const DoctorDetail = () => {
 
             {/* Book CTA */}
             {booking.bookable ? (
-              <Link to={`/dashboard?tab=book&doctor=${doctor.profile_id}`} className="block">
-                <Button className="w-full gap-2 gradient-primary border-0 text-primary-foreground shadow-lg" size="lg">
+              <Button asChild className="w-full gap-2 gradient-primary border-0 text-primary-foreground shadow-lg" size="lg">
+                <Link to={`/dashboard?tab=book&doctor=${doctor.profile_id}`}>
                   <CalendarPlus className="h-5 w-5" /> Book Appointment
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             ) : (
               <Button className="w-full" size="lg" disabled variant="secondary">Coming soon</Button>
             )}

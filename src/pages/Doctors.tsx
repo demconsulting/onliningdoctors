@@ -15,18 +15,12 @@ import type { Doctor } from "@/components/doctors/DoctorCardNew";
 import { Loader2, Stethoscope } from "lucide-react";
 import Seo from "@/components/seo/Seo";
 import { fetchDoctorSlots, firstDoctorSlot } from "@/lib/doctorSlots";
-
-interface Specialty {
-  id: string;
-  name: string;
-  icon: string | null;
-}
+import { bookableSpecialties } from "@/lib/bookingFlow";
 
 const Doctors = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [doctors, setDoctors] = useState<Doctor[]>([]);
-  const [specialties, setSpecialties] = useState<Specialty[]>([]);
   const [search, setSearch] = useState("");
   const [selectedSpecialty, setSelectedSpecialty] = useState("all");
   const [locationQuery, setLocationQuery] = useState("");
@@ -50,9 +44,8 @@ const Doctors = () => {
       q.or(`city.ilike.%${term}%,suburb.ilike.%${term}%`);
     }
 
-    const [docRes, specRes, slots] = await Promise.all([
+    const [docRes, slots] = await Promise.all([
       q,
-      supabase.from("specialties").select("*").order("name"),
       fetchDoctorSlots().catch(() => []),
     ]);
 
@@ -75,7 +68,6 @@ const Doctors = () => {
       });
       setDoctors(mapped as Doctor[]);
     }
-    if (specRes.data) setSpecialties(specRes.data);
     setLoading(false);
   }, []);
 
@@ -126,7 +118,7 @@ const Doctors = () => {
     let result = doctors.filter((d) => {
       const name = d.profile?.full_name?.toLowerCase() || "";
       const matchesSearch = name.includes(search.toLowerCase()) || (d.specialty?.name?.toLowerCase().includes(search.toLowerCase()));
-      const matchesSpecialty = selectedSpecialty === "all" || d.specialty?.name === specialties.find((s) => s.id === selectedSpecialty)?.name;
+      const matchesSpecialty = selectedSpecialty === "all" || d.specialty_id === selectedSpecialty;
       const matchesAvailable = !availableOnly || d.is_available;
       return matchesSearch && matchesSpecialty && matchesAvailable;
     });
@@ -155,7 +147,10 @@ const Doctors = () => {
     });
 
     return result;
-  }, [doctors, search, selectedSpecialty, sortBy, availableOnly, specialties]);
+  }, [doctors, search, selectedSpecialty, sortBy, availableOnly]);
+
+  // Patients only see specialties that have a doctor they can book, each listed once.
+  const specialties = useMemo(() => bookableSpecialties(doctors), [doctors]);
 
   const availableNow = useMemo(() => filtered.filter((d) => d.is_available && d.bookable === true), [filtered]);
   const allOthers = useMemo(
@@ -178,8 +173,7 @@ const Doctors = () => {
       <MedicalDisclaimerBanner />
 
       <DoctorsHero
-        onTalkNow={() => { setAvailableOnly(true); scrollToListings(); }}
-        onBookScheduled={scrollToListings}
+        onSeeAvailableNow={() => { setAvailableOnly(true); scrollToListings(); }}
       />
 
       <TrustStrip />

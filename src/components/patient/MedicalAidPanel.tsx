@@ -175,7 +175,7 @@ const MedicalAidPanel = ({ patientId, doctorId, dependentId = null, currencySymb
         <ShieldCheck className="h-4 w-4 text-primary shrink-0 mt-0.5" />
         <div>
           <p className="font-medium text-foreground">Medical aid consultations require verification before booking.</p>
-          <p className="text-xs text-muted-foreground mt-0.5">Submit your medical aid details for approval and scheduling.</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Submit your medical aid details for the doctor to approve.</p>
         </div>
       </div>
 
@@ -294,7 +294,7 @@ const MedicalAidPanel = ({ patientId, doctorId, dependentId = null, currencySymb
       )}
 
       {hasPending && !active && (
-        <p className="text-xs text-muted-foreground">Your request is awaiting the doctor's review. You'll be able to pick a time slot once approved.</p>
+        <p className="text-xs text-muted-foreground">Your request is awaiting the doctor's review. You can confirm this booking once it is approved.</p>
       )}
     </div>
   );
