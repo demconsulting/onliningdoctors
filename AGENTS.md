@@ -4,7 +4,7 @@
 - The separate group-practice dashboard uses scoped practice-admin assignments and role-checked RPCs; keep the existing practice financial dashboard independent.
 - HPCSA and individual BHF columns are generated aliases of existing license/BHF fields; edit the source fields to preserve identity approval and avoid diverging credentials.
 - Booking-directory RPCs return only active, non-banking practice/member fields rather than granting all authenticated users access to sensitive legacy rows.
-- Foundation doctor membership does not mutate doctors.practice_id or payout approval; legacy owner approval continues governing cash settlement; the one exception is removal or suspension of a doctor team member, which detaches the payout link.
+- Foundation doctor membership does not mutate doctors.practice_id or payout approval; legacy owner approval continues governing cash settlement; except removing/suspending a doctor member detaches the payout link.
 - Practice logos use private storage with authenticated reads, signed URLs and practice-scoped write policies to keep clinical assets separate.
 - Practice administrator links are created or changed only by platform admins; a global practice_admin role alone never authorizes a practice, and the legacy payout-manager relationships remain separate.
 - Practice administrator listing and removal use platform-admin-checked RPCs; removal cleans up the role only after the final link and serializes against assignment.
@@ -35,11 +35,11 @@
 - Appointment status wording comes only from supabase/functions/_shared/appointmentStatus.ts (re-exported by src/lib/appointmentStatus.ts); every patient, doctor, admin and assistant surface labels through it so raw stored values never reach the screen.
 - Patient appointment limits (refund notice, join window, no-show window, incomplete bookings) live in src/lib/appointmentRules.ts and are re-enforced by the reschedule_appointment and report_doctor_no_show RPCs; change both together.
 - appointments.cancelled_by, cancelled_at and call_connected_at are stamped by guard_appointment_update and the appointment RPCs (transaction-local app.appointment_action); clients never write them, so "who cancelled" cannot be spoofed.
-- The doctor dashboard's nine tabs and old-name redirects live in src/lib/doctorDashboardTabs.ts with the tab and sub-view in the URL; tab buttons elsewhere navigate through resolveDoctorTab so merged tabs never break saved links.
-- PricingTiers is rendered twice by scope (fees in Schedule & Fees, medical_aid in Medical Aid) and src/lib/pricingTiers.ts decides which tiers fit the specialty; each instance saves only its visible tiers so one tab cannot overwrite the other.
-- accepted_payment_method is saved only by AcceptedPaymentMethodsCard in the Medical Aid tab; the profile form strips it from its save to avoid overwriting it with a stale value.
-- The founding programme name and position count shown to doctors come from get_founding_slots (founding_doctor_program settings); never hard-code a number in the title.
-- A doctor's payout target is the practice only when practices.status and doctors.practice_approval_status are both approved (get_doctor_payout_target); doctors.practice_type is derived by trigger, never written, so a pending application keeps the independent target.
-- doctors.practice_id/practice_approval_status change only through the practice RPCs via private.link_doctor_practice (transaction-local app.practice_link); owners can never link a doctor without the doctor's request or accepted invitation, because it redirects their money.
-- payments.payout_target_type/payout_practice_id/name/subaccount are written once at Paystack initialize (payoutSnapshot) and frozen by trigger; practice earnings reports and the wallet's "Paid to" read this snapshot, never the doctor's current practice.
-- Doctor payout UI decisions (views, withdrawal, labels) come from src/lib/payoutTarget.ts fed by get_my_practice_payout; practice monthly earnings and CSV come from src/lib/practiceEarnings.ts.
+- Doctor dashboard tabs and old-name redirects live in src/lib/doctorDashboardTabs.ts (tab/view in the URL); navigate through resolveDoctorTab so saved links keep working.
+- PricingTiers renders per scope (fees, medical_aid); src/lib/pricingTiers.ts picks tiers for the specialty and each instance saves only its visible tiers.
+- accepted_payment_method is saved only by AcceptedPaymentMethodsCard; the profile form must not write it (stale overwrite).
+- Founding programme name and count come from get_founding_slots; never hard-code them.
+- Payout target is the practice only when practice status and doctors.practice_approval_status are both approved (get_doctor_payout_target); practice_type is trigger-derived, never written.
+- Practice links change only via practice RPCs (private.link_doctor_practice); a doctor's request or accepted invite is required because it redirects their money.
+- payments.payout_* is written once at Paystack initialize and frozen; practice reports and the wallet read it, never the current practice.
+- Payout UI rules: src/lib/payoutTarget.ts; practice monthly earnings/CSV: src/lib/practiceEarnings.ts.
