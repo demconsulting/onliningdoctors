@@ -38,13 +38,24 @@ BEGIN
     IF (SELECT count(*) FROM public.patient_medical_info WHERE dependent_id=child)<>1 THEN
       RAISE EXCEPTION 'Medical edits must update one dependant row';
     END IF;
-    INSERT INTO public.patient_medical_aid(patient_id,dependent_id,scheme_name,plan,membership_number,dependent_code,same_as_main_member)
-    VALUES(guardian,child,'Wrong Scheme','Wrong Plan','WRONG','02',true) RETURNING * INTO aid;
+    INSERT INTO public.patient_medical_aid(patient_id,dependent_id,scheme_name,plan,membership_number,dependent_code,same_as_main_member,consent_to_share_with_scheme)
+    VALUES(guardian,child,'Wrong Scheme','Wrong Plan','WRONG','02',true,true) RETURNING * INTO aid;
     IF aid.scheme_name<>'Test Scheme' OR aid.plan<>'Test Plan' OR aid.membership_number<>'TEST123' OR aid.dependent_code<>'02' OR aid.is_main_member THEN
       RAISE EXCEPTION 'Main scheme copy failed';
     END IF;
+    UPDATE public.patient_medical_aid SET scheme_name='Updated Scheme',plan='Updated Plan',membership_number='NEW456' WHERE patient_id=guardian AND dependent_id IS NULL;
+    SELECT * INTO aid FROM public.patient_medical_aid WHERE dependent_id=child;
+    IF aid.scheme_name<>'Updated Scheme' OR aid.plan<>'Updated Plan' OR aid.membership_number<>'NEW456' THEN
+      RAISE EXCEPTION 'Main scheme changes must synchronize to linked dependants';
+    END IF;
+    IF aid.dependent_code<>'02' OR NOT aid.consent_to_share_with_scheme THEN
+      RAISE EXCEPTION 'Scheme synchronization must preserve dependant code and consent';
+    END IF;
     UPDATE public.patient_medical_aid SET same_as_main_member=false,scheme_name='Independent Scheme',membership_number='OWN123' WHERE id=aid.id RETURNING * INTO aid;
     IF aid.scheme_name<>'Independent Scheme' OR aid.membership_number<>'OWN123' THEN RAISE EXCEPTION 'Independent schemes must remain editable'; END IF;
+    UPDATE public.patient_medical_aid SET scheme_name='Third Scheme',plan=NULL,membership_number='THIRD789' WHERE patient_id=guardian AND dependent_id IS NULL;
+    SELECT * INTO aid FROM public.patient_medical_aid WHERE dependent_id=child;
+    IF aid.scheme_name<>'Independent Scheme' OR aid.membership_number<>'OWN123' THEN RAISE EXCEPTION 'Independent schemes must not follow later main-member changes'; END IF;
     PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',outsider,'role','authenticated')::text,true);
     IF EXISTS(SELECT 1 FROM public.patient_medical_info WHERE dependent_id=child) THEN RAISE EXCEPTION 'Another patient must not see dependant medical information'; END IF;
     BEGIN
