@@ -17,7 +17,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Users, Plus, Pencil, Trash2, Mail, Loader2, Baby, UserCheck } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { format, differenceInYears } from "date-fns";
+import { ageOn, isMinor, needsAdultInvite, defaultEmergencyContact, type GuardianContact } from "@/lib/dependants";
+import { MedicalInformationFields, emptyMedicalInformation } from "./MedicalInfo";
 import type { User } from "@supabase/supabase-js";
 
 interface FamilyMembersProps {
@@ -40,7 +41,6 @@ interface Dependent {
   emergency_contact_name: string | null;
   emergency_contact_phone: string | null;
   allow_login: boolean;
-  is_minor: boolean;
   invitation_status: string;
   invitation_sent_at: string | null;
   consent_accepted_at: string | null;
@@ -51,6 +51,7 @@ const CONSENT_TEXT_GUARDIAN =
   "I confirm that I am legally authorised to manage healthcare bookings for this dependent, and I understand that minor dependents (under 18) are managed by me as guardian.";
 
 const emptyForm = {
+  ...emptyMedicalInformation(),
   full_name: "",
   date_of_birth: "",
   gender: "",
@@ -75,6 +76,8 @@ const FamilyMembers = ({ user }: FamilyMembersProps) => {
   const [consentChecked, setConsentChecked] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [guardian, setGuardian] = useState<GuardianContact | null>(null);
+  const [medicalRows, setMedicalRows] = useState<any[]>([]);
   const [invitingId, setInvitingId] = useState<string | null>(null);
 
   const loadDependents = async () => {
@@ -86,6 +89,12 @@ const FamilyMembers = ({ user }: FamilyMembersProps) => {
       .order("created_at", { ascending: false });
     if (error) toast({ variant: "destructive", title: "Error loading dependents", description: error.message });
     else setDependents((data as Dependent[]) || []);
+    const [{ data: profile }, { data: medical }] = await Promise.all([
+      supabase.from("profiles").select("full_name, phone").eq("id", user.id).maybeSingle(),
+      supabase.from("patient_medical_info").select("*").eq("patient_id", user.id),
+    ]);
+    setGuardian(profile);
+    setMedicalRows(medical || []);
     setLoading(false);
   };
 
@@ -93,14 +102,22 @@ const FamilyMembers = ({ user }: FamilyMembersProps) => {
 
   const openAdd = () => {
     setEditing(null);
-    setForm(emptyForm);
+    const contact = defaultEmergencyContact({ name: "", phone: "" }, guardian);
+    setForm({ ...emptyForm, emergency_contact_name: contact.name, emergency_contact_phone: contact.phone });
     setConsentChecked(false);
     setDialogOpen(true);
   };
 
   const openEdit = (d: Dependent) => {
     setEditing(d);
+    const medical = medicalRows.find((r) => r.dependent_id === d.id);
+    const contact = defaultEmergencyContact({ name: medical?.emergency_contact_name ?? d.emergency_contact_name,
+      phone: medical?.emergency_contact_phone ?? d.emergency_contact_phone }, guardian);
     setForm({
+      blood_type: medical?.blood_type || "",
+      current_medications: medical?.current_medications || "",
+      height_cm: medical?.height_cm?.toString() || "",
+      weight_kg: medical?.weight_kg?.toString() || "",
       full_name: d.full_name,
       date_of_birth: d.date_of_birth,
       gender: d.gender || "",
@@ -108,23 +125,27 @@ const FamilyMembers = ({ user }: FamilyMembersProps) => {
       email: d.email || "",
       phone: d.phone || "",
       medical_notes: d.medical_notes || "",
-      allergies: d.allergies || "",
-      chronic_conditions: d.chronic_conditions || "",
-      emergency_contact_name: d.emergency_contact_name || "",
-      emergency_contact_phone: d.emergency_contact_phone || "",
+      allergies: medical?.allergies ?? d.allergies ?? "",
+      chronic_conditions: medical?.chronic_conditions ?? d.chronic_conditions ?? "",
+      emergency_contact_name: contact.name,
+      emergency_contact_phone: contact.phone,
       allow_login: d.allow_login,
     });
     setConsentChecked(true); // already consented previously
     setDialogOpen(true);
   };
 
-  const computedAge = form.date_of_birth ? differenceInYears(new Date(), new Date(form.date_of_birth)) : null;
+  const computedAge = form.date_of_birth ? ageOn(form.date_of_birth) : null;
   const willBeMinor = computedAge !== null && computedAge < 18;
   const wantsLogin = form.allow_login && !willBeMinor;
 
   const handleSave = async () => {
     if (!form.full_name.trim() || !form.date_of_birth || !form.relationship) {
       toast({ variant: "destructive", title: "Please fill name, date of birth and relationship" });
+      return;
+    }
+    if (!Number.isFinite(computedAge) || computedAge! < 0) {
+      toast({ variant: "destructive", title: "Enter a valid date of birth in the past" });
       return;
     }
     if (wantsLogin && !form.email.trim()) {
@@ -175,6 +196,25 @@ const FamilyMembers = ({ user }: FamilyMembersProps) => {
         });
       }
 
+      const { error: medicalError } = await supabase.rpc("save_dependent_medical_info", {
+        _dependent_id: dependentId,
+        _blood_type: form.blood_type || null,
+        _allergies: form.allergies.trim() || null,
+        _chronic_conditions: form.chronic_conditions.trim() || null,
+        _current_medications: form.current_medications.trim() || null,
+        _height_cm: form.height_cm ? Number(form.height_cm) : null,
+        _weight_kg: form.weight_kg ? Number(form.weight_kg) : null,
+        _emergency_contact_name: form.emergency_contact_name.trim() || null,
+        _emergency_contact_phone: form.emergency_contact_phone.trim() || null,
+      });
+      if (medicalError) {
+        // The family details were saved. Keep the dialog and health input so it can be retried without creating another dependant.
+        const saved = { ...payload, id: dependentId, linked_user_id: editing?.linked_user_id || null,
+          invitation_status: editing?.invitation_status || "none", invitation_sent_at: editing?.invitation_sent_at || null,
+          consent_accepted_at: editing?.consent_accepted_at || null } as Dependent;
+        setEditing(saved);
+        throw new Error(`Family details saved, but medical information was not saved: ${medicalError.message}`);
+      }
       toast({ title: editing ? "Dependent updated" : "Dependent added" });
       setDialogOpen(false);
       await loadDependents();
@@ -247,13 +287,13 @@ const FamilyMembers = ({ user }: FamilyMembersProps) => {
         ) : (
           <div className="space-y-3">
             {dependents.map((d) => {
-              const age = differenceInYears(new Date(), new Date(d.date_of_birth));
+              const age = ageOn(d.date_of_birth);
               return (
-                <div key={d.id} className="rounded-lg border border-border bg-muted/30 p-4">
+                <div key={d.id} data-testid={`dependent-${d.id}`} className="rounded-lg border border-border bg-muted/30 p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
-                        {d.is_minor ? <Baby className="h-5 w-5 text-primary" /> : <UserCheck className="h-5 w-5 text-primary" />}
+                        {isMinor(d.date_of_birth) ? <Baby className="h-5 w-5 text-primary" /> : <UserCheck className="h-5 w-5 text-primary" />}
                       </div>
                       <div>
                         <p className="font-medium text-foreground">{d.full_name}</p>
@@ -261,14 +301,14 @@ const FamilyMembers = ({ user }: FamilyMembersProps) => {
                           <span>{d.relationship}</span>
                           <span>•</span>
                           <span>{age} yrs</span>
-                          {d.is_minor && <Badge variant="secondary" className="text-[10px]">Minor</Badge>}
-                          {!d.is_minor && d.allow_login && (
+                          {isMinor(d.date_of_birth) && <Badge variant="secondary" className="text-[10px]">Minor</Badge>}
+                          {!isMinor(d.date_of_birth) && d.allow_login && (
                             <Badge variant="outline" className="text-[10px]">
                               {d.invitation_status === "accepted" ? "Linked account" :
                                d.invitation_status === "pending" ? "Invite pending" : "Login enabled"}
                             </Badge>
                           )}
-                          {!d.is_minor && d.consent_accepted_at && (
+                          {!isMinor(d.date_of_birth) && d.consent_accepted_at && (
                             <Badge variant="outline" className="text-[10px] border-success/30 text-success">
                               Records consent ✓
                             </Badge>
@@ -277,7 +317,7 @@ const FamilyMembers = ({ user }: FamilyMembersProps) => {
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-1">
-                      {!d.is_minor && d.allow_login && d.email && d.invitation_status !== "accepted" && (
+                      {!isMinor(d.date_of_birth) && d.allow_login && d.email && d.invitation_status !== "accepted" && (
                         <Button size="sm" variant="outline" onClick={() => handleInvite(d)} disabled={invitingId === d.id} className="gap-1 text-xs">
                           {invitingId === d.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Mail className="h-3 w-3" />}
                           {d.invitation_status === "pending" ? "Resend invite" : "Invite"}
@@ -291,6 +331,12 @@ const FamilyMembers = ({ user }: FamilyMembersProps) => {
                       </Button>
                     </div>
                   </div>
+                  {needsAdultInvite(d) && d.invitation_status !== "pending" && (
+                    <div role="status" className="mt-3 rounded-md border border-primary/20 bg-primary/5 p-3 text-sm">
+                      <p className="font-medium">{d.full_name} is now 18 or older</p>
+                      <p className="mt-1 text-muted-foreground">They can manage their own account. Consider inviting them when they are ready; no invitation has been sent.</p>
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -310,12 +356,12 @@ const FamilyMembers = ({ user }: FamilyMembersProps) => {
 
           <div className="grid gap-4 py-2 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
-              <Label>Full name *</Label>
-              <Input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} maxLength={200} />
+              <Label htmlFor="dependent-full_name">Full name *</Label>
+              <Input id="dependent-full_name" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} maxLength={200} />
             </div>
             <div className="space-y-1.5">
-              <Label>Date of birth *</Label>
-              <Input type="date" value={form.date_of_birth} onChange={(e) => setForm({ ...form, date_of_birth: e.target.value })} max={formatAppTime(new Date(), "yyyy-MM-dd")} />
+              <Label htmlFor="dependent-date_of_birth">Date of birth *</Label>
+              <Input id="dependent-date_of_birth" type="date" value={form.date_of_birth} onChange={(e) => setForm({ ...form, date_of_birth: e.target.value })} max={formatAppTime(new Date(), "yyyy-MM-dd")} />
               {computedAge !== null && (
                 <p className="text-xs text-muted-foreground">{computedAge} years old • {willBeMinor ? "Minor (guardian managed)" : "Adult"}</p>
               )}
@@ -342,32 +388,20 @@ const FamilyMembers = ({ user }: FamilyMembersProps) => {
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Email (optional)</Label>
-              <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+              <Label htmlFor="dependent-email">Email (optional)</Label>
+              <Input id="dependent-email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
             </div>
             <div className="space-y-1.5">
-              <Label>Phone (optional)</Label>
-              <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+              <Label htmlFor="dependent-phone">Phone (optional)</Label>
+              <Input id="dependent-phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+            </div>
+            <div className="sm:col-span-2 space-y-3 rounded-lg border p-4">
+              <h3 className="font-medium">Medical Information</h3>
+              <MedicalInformationFields info={form} setInfo={(info) => setForm({ ...form, ...info })} />
             </div>
             <div className="space-y-1.5 sm:col-span-2">
-              <Label>Allergies</Label>
-              <Textarea value={form.allergies} onChange={(e) => setForm({ ...form, allergies: e.target.value })} rows={2} />
-            </div>
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label>Chronic conditions</Label>
-              <Textarea value={form.chronic_conditions} onChange={(e) => setForm({ ...form, chronic_conditions: e.target.value })} rows={2} />
-            </div>
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label>Medical notes</Label>
-              <Textarea value={form.medical_notes} onChange={(e) => setForm({ ...form, medical_notes: e.target.value })} rows={2} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Emergency contact name</Label>
-              <Input value={form.emergency_contact_name} onChange={(e) => setForm({ ...form, emergency_contact_name: e.target.value })} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Emergency contact phone</Label>
-              <Input value={form.emergency_contact_phone} onChange={(e) => setForm({ ...form, emergency_contact_phone: e.target.value })} />
+              <Label htmlFor="dependent-medical-notes">Medical notes</Label>
+              <Textarea id="dependent-medical-notes" value={form.medical_notes} onChange={(e) => setForm({ ...form, medical_notes: e.target.value })} rows={2} />
             </div>
 
             {!willBeMinor && computedAge !== null && (

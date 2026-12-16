@@ -3876,6 +3876,7 @@ export type Database = {
           membership_number: string
           patient_id: string
           plan: string | null
+          same_as_main_member: boolean
           scheme_name: string
           updated_at: string
           verification_status: string
@@ -3896,6 +3897,7 @@ export type Database = {
           membership_number: string
           patient_id: string
           plan?: string | null
+          same_as_main_member?: boolean
           scheme_name: string
           updated_at?: string
           verification_status?: string
@@ -3915,6 +3917,7 @@ export type Database = {
           membership_number?: string
           patient_id?: string
           plan?: string | null
+          same_as_main_member?: boolean
           scheme_name?: string
           updated_at?: string
           verification_status?: string
@@ -8036,6 +8039,20 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      save_dependent_medical_info: {
+        Args: {
+          _allergies: string
+          _blood_type: string
+          _chronic_conditions: string
+          _current_medications: string
+          _dependent_id: string
+          _emergency_contact_name: string
+          _emergency_contact_phone: string
+          _height_cm: number
+          _weight_kg: number
+        }
+        Returns: undefined
       }
       save_my_doctor_availability: {
         Args: { _ranges: Json }

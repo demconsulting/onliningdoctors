@@ -129,7 +129,7 @@ const MedicalAidPanel = ({ patientId, doctorId, dependentId = null, currencySymb
       consent_to_share_with_scheme: consent,
     };
     if (saveForLater) {
-      const validationError = validateMedicalAidForm(savedForm);
+      const validationError = validateMedicalAidForm(savedForm, !!saved?.same_as_main_member);
       if (validationError) {
         toast({ variant: "destructive", title: validationError });
         return;

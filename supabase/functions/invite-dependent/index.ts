@@ -1,3 +1,4 @@
+import { ageOn } from "../_shared/dependantAge.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -44,10 +45,8 @@ Deno.serve(async (req) => {
       .maybeSingle();
 
     if (depErr || !dep) return json({ error: "Dependent not found" }, 404);
-    const [by, bm, bd] = String(dep.date_of_birth).split("-").map(Number);
-    const now = new Date();
-    const age = now.getFullYear() - by - ((now.getMonth() + 1 < bm || (now.getMonth() + 1 === bm && now.getDate() < bd)) ? 1 : 0);
-    if (age < 18) return json({ error: "Minor dependents do not need a login" }, 400);
+    const age = ageOn(dep.date_of_birth);
+    if (!Number.isFinite(age) || age < 18) return json({ error: "Minor dependents do not need a login" }, 400);
     if (!dep.email) return json({ error: "Dependent has no email" }, 400);
     if (!dep.allow_login) return json({ error: "Login is not enabled for this dependent" }, 400);
 

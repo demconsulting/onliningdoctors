@@ -28,10 +28,11 @@ export const emptyMedicalAidForm = (): MedicalAidForm => ({
 });
 
 /** Returns an error message, or null when the form can be saved. */
-export function validateMedicalAidForm(f: MedicalAidForm): string | null {
+export function validateMedicalAidForm(f: MedicalAidForm, sameScheme = false): string | null {
   if (!f.scheme_name.trim()) return "Choose your medical scheme";
   if (!f.membership_number.trim()) return "Enter your membership number";
-  if (!f.is_main_member) {
+  if (sameScheme && !f.dependent_code.trim()) return "Enter the dependant code";
+  if (!f.is_main_member && !sameScheme) {
     if (!f.main_member_name.trim()) return "Enter the main member's name";
     if (!f.main_member_id_number.trim()) return "Enter the main member's ID number";
     if (!f.main_member_dob) return "Enter the main member's date of birth";
@@ -42,7 +43,7 @@ export function validateMedicalAidForm(f: MedicalAidForm): string | null {
 
 /** Dependant on the main member's scheme: copy scheme details, keep the dependant's own code. */
 export function sameSchemeForm(
-  main: { scheme_name: string; plan: string | null; membership_number: string },
+  main: { scheme_name: string; plan: string | null; membership_number: string; is_main_member?: boolean; main_member_name?: string | null; main_member_id_number?: string | null; main_member_dob?: string | null },
   member: { full_name: string | null; id_number: string | null; date_of_birth: string | null },
   dependentCode: string,
   consent: boolean,
@@ -50,7 +51,8 @@ export function sameSchemeForm(
   return {
     scheme_name: main.scheme_name, plan: main.plan || "", membership_number: main.membership_number,
     dependent_code: dependentCode, is_main_member: false,
-    main_member_name: member.full_name || "", main_member_id_number: member.id_number || "",
-    main_member_dob: member.date_of_birth || "", consent_to_share_with_scheme: consent,
+    main_member_name: (main.is_main_member === false ? main.main_member_name : member.full_name) || "",
+    main_member_id_number: (main.is_main_member === false ? main.main_member_id_number : member.id_number) || "",
+    main_member_dob: (main.is_main_member === false ? main.main_member_dob : member.date_of_birth) || "", consent_to_share_with_scheme: consent,
   };
 }

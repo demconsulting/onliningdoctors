@@ -5,6 +5,12 @@ import { sameSchemeForm } from "@/lib/medicalAid";
 const day = (s: string) => new Date(`${s}T12:00:00`);
 
 describe("dependant age", () => {
+  it("uses the South African birthday date even on another device timezone", () => {
+    expect(isMinor("2008-12-14", new Date("2026-12-13T22:01:00Z"))).toBe(false);
+  });
+  it("rejects invalid birth dates", () => {
+    expect(ageOn("2008-02-31", day("2026-12-14"))).toBeNaN();
+  });
   it("is a minor the day before the 18th birthday and an adult on it", () => {
     expect(isMinor("2008-12-14", day("2026-12-13"))).toBe(true);
     expect(isMinor("2008-12-14", day("2026-12-14"))).toBe(false);

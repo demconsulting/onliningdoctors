@@ -1,15 +1,5 @@
-/** Dependant age rules: minor status is always derived from date of birth, never stored. */
-export const ADULT_AGE = 18;
-
-export function ageOn(dateOfBirth: string, today = new Date()): number {
-  const [y, m, d] = dateOfBirth.split("-").map(Number);
-  let age = today.getFullYear() - y;
-  const month = today.getMonth() + 1;
-  if (month < m || (month === m && today.getDate() < d)) age -= 1;
-  return age;
-}
-
-export const isMinor = (dateOfBirth: string, today = new Date()) => ageOn(dateOfBirth, today) < ADULT_AGE;
+import { isMinor } from "../../supabase/functions/_shared/dependantAge";
+export { ADULT_AGE, ageOn, isMinor } from "../../supabase/functions/_shared/dependantAge";
 
 /** A dependant who is now an adult and has no account of their own yet. */
 export function needsAdultInvite(

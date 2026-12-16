@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: state.toast }) }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    rpc: vi.fn().mockResolvedValue({ data: [], error: null }),
     from: (table: string) => {
       let payload: Record<string, any> | undefined;
       const result = () => {
