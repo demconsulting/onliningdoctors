@@ -1,7 +1,7 @@
 import { formatDoctorName } from "../_shared/doctorName.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { buildDirectSplit, isDirectSettlement } from "./split.ts";
+import { buildDirectSplit, isDirectSettlement, payoutSnapshot } from "./split.ts";
 import { consultationCurrency } from "./currency.ts";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
@@ -363,6 +363,8 @@ serve(async (req) => {
             practice_name?: string | null;
             doctor_name?: string | null;
             is_ready?: boolean | null;
+            target_type?: string | null;
+            practice_id?: string | null;
           }
         | null;
 
@@ -407,8 +409,11 @@ serve(async (req) => {
       });
       if (feeError || resolvedFee == null) throw new Error("Could not resolve the platform fee");
       let split;
+      let payoutTarget;
       try {
         split = buildDirectSplit(amount, Number(resolvedFee), payout);
+        // Frozen before charging: later practice changes never move this money.
+        payoutTarget = payoutSnapshot(payout, split.subaccount);
       } catch (error) {
         return new Response(JSON.stringify({ error: error instanceof Error ? error.message : "Invalid payment split" }), {
           status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -503,6 +508,7 @@ serve(async (req) => {
         doctor_net_amount: doctorNet,
         processing_fee_amount: 0,
         metadata: { settlement_mode: "paystack_split", subaccount: split.subaccount, transaction_charge: split.transaction_charge, fee_settings_id: feePlan.id },
+        ...payoutTarget,
         transaction_type: transaction_type || null,
       });
       if (paymentInsertError) throw new Error("Could not record this payment. Please try again later.");

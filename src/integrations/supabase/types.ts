@@ -4339,6 +4339,10 @@ export type Database = {
           patient_id: string | null
           payer_id: string | null
           payment_method: string | null
+          payout_practice_id: string | null
+          payout_practice_name: string | null
+          payout_subaccount_code: string | null
+          payout_target_type: string | null
           paystack_access_code: string | null
           paystack_reference: string | null
           platform_fee_amount: number | null
@@ -4370,6 +4374,10 @@ export type Database = {
           patient_id?: string | null
           payer_id?: string | null
           payment_method?: string | null
+          payout_practice_id?: string | null
+          payout_practice_name?: string | null
+          payout_subaccount_code?: string | null
+          payout_target_type?: string | null
           paystack_access_code?: string | null
           paystack_reference?: string | null
           platform_fee_amount?: number | null
@@ -4400,6 +4408,10 @@ export type Database = {
           patient_id?: string | null
           payer_id?: string | null
           payment_method?: string | null
+          payout_practice_id?: string | null
+          payout_practice_name?: string | null
+          payout_subaccount_code?: string | null
+          payout_target_type?: string | null
           paystack_access_code?: string | null
           paystack_reference?: string | null
           platform_fee_amount?: number | null
@@ -4620,6 +4632,7 @@ export type Database = {
           hpcsa_number: string | null
           id: string
           individual_bhf_number: string | null
+          invited_at: string | null
           is_active: boolean | null
           joined_at: string
           member_role: Database["public"]["Enums"]["group_member_role"]
@@ -4639,6 +4652,7 @@ export type Database = {
           hpcsa_number?: string | null
           id?: string
           individual_bhf_number?: string | null
+          invited_at?: string | null
           is_active?: never
           joined_at?: string
           member_role?: Database["public"]["Enums"]["group_member_role"]
@@ -4657,6 +4671,7 @@ export type Database = {
           hpcsa_number?: string | null
           id?: string
           individual_bhf_number?: string | null
+          invited_at?: string | null
           is_active?: never
           joined_at?: string
           member_role?: Database["public"]["Enums"]["group_member_role"]
@@ -7666,10 +7681,12 @@ export type Database = {
           doctor_name: string
           hpcsa_number: string
           is_ready: boolean
+          practice_id: string
           practice_name: string
           practice_number: string
           practice_type: string
           subaccount_code: string
+          target_type: string
         }[]
       }
       get_fee_plan_summary: {
@@ -7728,6 +7745,10 @@ export type Database = {
           id_number: string
           id_type: string
         }[]
+      }
+      get_my_practice_payout: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
       }
       get_patient_appointment_evidence: {
         Args: { _appointment_ids: string[] }
@@ -7793,6 +7814,10 @@ export type Database = {
         Args: { _country: string; _id_type: string; _id_value: string }
         Returns: string
       }
+      invite_doctor_to_practice: {
+        Args: { _identifier: string; _practice_id: string }
+        Returns: Json
+      }
       is_bookable_doctor: { Args: { _doctor: string }; Returns: boolean }
       is_doctor_available_now: { Args: { _doctor: string }; Returns: boolean }
       is_identity_verified: { Args: { _user: string }; Returns: boolean }
@@ -7811,6 +7836,7 @@ export type Database = {
       }
       is_staff: { Args: { _user_id: string }; Returns: boolean }
       is_test_or_demo_user: { Args: { _user_id: string }; Returns: boolean }
+      leave_practice: { Args: Record<PropertyKey, never>; Returns: Json }
       link_practice_patient: {
         Args: { _practice_patient_id: string }
         Returns: string
@@ -7992,6 +8018,21 @@ export type Database = {
           processing_fee: number
         }[]
       }
+      practice_monthly_doctor_earnings: {
+        Args: { _practice_id: string }
+        Returns: {
+          consultations: number
+          currency: string
+          doctor_id: string
+          doctor_name: string
+          doctor_title: string
+          gross: number
+          hpcsa_number: string
+          month: string
+          net: number
+          platform_fee: number
+        }[]
+      }
       practice_review_doctor: {
         Args: { _approve: boolean; _doctor_id: string }
         Returns: undefined
@@ -8069,6 +8110,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      respond_practice_invite: {
+        Args: { _accept: boolean; _member_id: string }
+        Returns: Json
       }
       save_dependent_medical_info: {
         Args: {

@@ -31,6 +31,7 @@ export interface PracticeMember {
   hpcsa_number: string | null;
   status: PracticeMemberStatus;
   created_at: string;
+  invited_at?: string | null;
 }
 
 export const usePractice = (userId: string | null | undefined) => {

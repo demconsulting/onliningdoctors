@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Loader2, Users, Plus, Trash2, ShieldOff, ShieldCheck, Stethoscope, Calendar, UserCheck } from "lucide-react";
+import { Loader2, Users, Plus, Trash2, ShieldOff, ShieldCheck, Stethoscope, Calendar, UserCheck, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { usePractice, type PracticeRole, type PracticeMember } from "@/hooks/usePractice";
 import type { User } from "@supabase/supabase-js";
@@ -49,6 +49,9 @@ const PracticeTeam = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({ full_name: "", email: "", phone: "", role: "doctor" as PracticeRole, hpcsa_number: "" });
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteValue, setInviteValue] = useState("");
+  const [inviting, setInviting] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -118,6 +121,22 @@ const PracticeTeam = () => {
     fetchMembers(); fetchCounts();
   };
 
+  const handleInvite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!practice) return;
+    const identifier = inviteValue.trim();
+    if (identifier.length < 3) { toast.error("Enter the doctor's email address or HPCSA number"); return; }
+    setInviting(true);
+    const { data, error } = await supabase.rpc("invite_doctor_to_practice", { _practice_id: practice.id, _identifier: identifier });
+    setInviting(false);
+    if (error) { toast.error(error.message); return; }
+    const name = (data as { doctor_name?: string | null } | null)?.doctor_name;
+    toast.success(`Invitation sent${name ? ` to ${formatDoctorName(undefined, name)}` : ""}. They join once they accept.`);
+    setInviteOpen(false);
+    setInviteValue("");
+    fetchMembers(); fetchCounts();
+  };
+
   const updateMember = async (id: string, patch: Partial<PracticeMember>) => {
     const { error } = await supabase.from("practice_members").update(patch).eq("id", id);
     if (error) { toast.error(error.message); return; }
@@ -126,7 +145,9 @@ const PracticeTeam = () => {
 
   const removeMember = async (m: PracticeMember) => {
     if (m.role === "owner") { toast.error("Cannot remove the owner"); return; }
-    if (!confirm(`Remove ${m.role === "doctor" ? formatDoctorName(undefined, m.full_name) : m.full_name}?`)) return;
+    const name = m.role === "doctor" ? formatDoctorName(undefined, m.full_name) : m.full_name;
+    const note = m.role === "doctor" ? " Their new bookings will no longer be paid to the practice; consultations already paid stay in your earnings." : "";
+    if (!confirm(`Remove ${name}?${note}`)) return;
     const { error } = await supabase.from("practice_members").delete().eq("id", m.id);
     if (error) { toast.error(error.message); return; }
     toast.success("Removed");
@@ -201,6 +222,32 @@ const PracticeTeam = () => {
               <CardDescription>Manage staff in your practice</CardDescription>
             </div>
             {isManager && (
+              <div className="flex flex-wrap gap-2">
+              <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+                <DialogTrigger asChild>
+                  <Button variant="outline"><Mail className="mr-2 h-4 w-4" />Invite a doctor</Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Invite a doctor</DialogTitle>
+                    <DialogDescription>
+                      Invite a verified Doctors Onlining doctor to {practice.practice_name}. Once they accept, their new card bookings are paid to the practice and you pay them.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <form onSubmit={handleInvite} className="grid gap-3">
+                    <div className="space-y-2">
+                      <Label htmlFor="invite_identifier">Doctor's email or HPCSA number</Label>
+                      <Input id="invite_identifier" value={inviteValue} onChange={(e) => setInviteValue(e.target.value)} placeholder="doctor@example.com or MP0877751" maxLength={255} required />
+                      <p className="text-xs text-muted-foreground">The doctor gets a notification in their dashboard and must accept before anything changes.</p>
+                    </div>
+                    <DialogFooter>
+                      <Button type="submit" disabled={inviting}>
+                        {inviting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Send invitation
+                      </Button>
+                    </DialogFooter>
+                  </form>
+                </DialogContent>
+              </Dialog>
               <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
                 <DialogTrigger asChild>
                   <Button><Plus className="mr-2 h-4 w-4" />Add member</Button>
@@ -240,6 +287,7 @@ const PracticeTeam = () => {
                   </form>
                 </DialogContent>
               </Dialog>
+              </div>
             )}
           </CardHeader>
           <CardContent>
@@ -278,7 +326,10 @@ const PracticeTeam = () => {
                       )}
                     </TableCell>
                     <TableCell className="hidden md:table-cell text-muted-foreground">{m.email}</TableCell>
-                    <TableCell><Badge variant={statusVariant[m.status]} className="capitalize">{m.status}</Badge></TableCell>
+                    <TableCell>
+                      <Badge variant={statusVariant[m.status]} className="capitalize">{m.status}</Badge>
+                      {m.invited_at && <div className="mt-1 text-xs text-muted-foreground">Waiting for the doctor to accept</div>}
+                    </TableCell>
                     {isManager && (
                       <TableCell className="text-right">
                         {m.role !== "owner" && (
@@ -313,6 +364,7 @@ const PracticeTeam = () => {
             <div>• Receptionists and Practice Admins can manage appointments but cannot conduct consultations.</div>
             <div>• Nurses can support consultations only if enabled by the Practice Owner in Settings.</div>
             <div>• Only the Owner and Practice Admins can invite, edit, suspend, or remove members.</div>
+            <div>• An invited doctor is paid by the practice only after accepting. Removing or suspending a doctor returns their new bookings to their own payout account.</div>
           </CardContent>
         </Card>
       </main>

@@ -8,6 +8,8 @@ import Footer from "@/components/layout/Footer";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, LayoutDashboard, Calendar, Clock, Stethoscope, WalletCards, ShieldCheck, FileText, Users, MoreHorizontal } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
+import { usePayoutSummary } from "@/hooks/usePayoutSummary";
+import { earningsViews } from "@/lib/payoutTarget";
 import DoctorProfile from "@/components/doctor/DoctorProfile";
 import AvailabilityManager from "@/components/doctor/AvailabilityManager";
 import PricingTiers from "@/components/doctor/PricingTiers";
@@ -54,6 +56,7 @@ const DoctorDashboard = () => {
   const [doctorDisplayName, setDoctorDisplayName] = useState("Doctor");
   const [doctorCountry, setDoctorCountry] = useState<string | null>(null);
   const navigate = useNavigate();
+  const { data: payout } = usePayoutSummary(user?.id);
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -137,7 +140,8 @@ const DoctorDashboard = () => {
   const appointmentsView = pick(["list", "calendar"]);
   const patientsView = pick(["online", "in-person"]);
   const prescriptionsView = pick(["history", "templates"]);
-  const earningsView = pick(["wallet", "bank", "payouts"]);
+  const earningsOptions = earningsViews(payout);
+  const earningsView = pick(earningsOptions.map(o => o.value));
   const profileView = pick(["details", "changes", "practice"]);
   const moreView = pick(["referrals", "services", "wellness"]);
 
@@ -207,7 +211,7 @@ const DoctorDashboard = () => {
 
           <TabsContent value="earnings" className="space-y-4">
             <SectionToggle label="Earnings and payouts view" value={earningsView} onChange={setView}
-              options={[{ value: "wallet", label: "Wallet" }, { value: "bank", label: "Bank details" }, { value: "payouts", label: "Practice & payouts" }]} />
+              options={earningsOptions} />
             <Suspense fallback={<TabFallback />}>
               {earningsView === "wallet" && <DoctorWallet user={user} doctorCountry={doctorCountry} />}
               {earningsView === "bank" && <DoctorBilling user={user} />}

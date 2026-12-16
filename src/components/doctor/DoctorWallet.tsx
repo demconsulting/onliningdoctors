@@ -26,6 +26,9 @@ import { useToast } from "@/hooks/use-toast";
 import { resolveFeeSettings, calculateDirectSettlement, recordedEarnings, type FeeSettings } from "@/lib/feeCalculator";
 import WalletFeeExplanation from "./WalletFeeExplanation";
 import { isDirectSettlement } from "../../../supabase/functions/paystack-payment/split";
+import { usePayoutSummary } from "@/hooks/usePayoutSummary";
+import { canRequestWithdrawal, isPaidByPractice, paidByLabel, paymentPaidTo } from "@/lib/payoutTarget";
+import { Building2 } from "lucide-react";
 
 interface Props {
   user: User;
@@ -80,6 +83,8 @@ const DoctorWallet = ({ user, doctorCountry }: Props) => {
   const [consultationFee, setConsultationFee] = useState<number | null>(null);
 
   const currency = getCurrencyCode(doctorCountry);
+  const { data: payout } = usePayoutSummary(user.id);
+  const practicePaid = isPaidByPractice(payout);
 
   const fmt = (n: number) => formatCurrency(n, doctorCountry);
 
@@ -129,6 +134,8 @@ const DoctorWallet = ({ user, doctorCountry }: Props) => {
         paid_at: p.paid_at,
         appointment_id: p.appointment_id,
         directSettlement,
+        paidTo: paymentPaidTo(p),
+        toPractice: p.payout_target_type === "practice",
       };
     });
   }, [payments, feeSettings]);
@@ -138,7 +145,7 @@ const DoctorWallet = ({ user, doctorCountry }: Props) => {
     (filterType === "all" || t.type === filterType),
   );
 
-  const paidPaymentIds = useMemo(() => transactions.filter(t => t.status === "paid" && !t.directSettlement).map(t => t.id), [transactions]);
+  const paidPaymentIds = useMemo(() => transactions.filter(t => t.status === "paid" && !t.directSettlement && !t.toPractice).map(t => t.id), [transactions]);
   const totalPayoutsAmount = useMemo(() =>
     payouts.filter(p => p.status === "paid").reduce((s, p) => s + Number(p.amount), 0)
   , [payouts]);
@@ -152,10 +159,13 @@ const DoctorWallet = ({ user, doctorCountry }: Props) => {
     const paid = transactions.filter(t => t.status === "paid");
     const pending = transactions.filter(t => t.status === "pending" || t.status === "processing");
     const totalEarnings = paid.reduce((s, t) => s + t.net, 0);
+    const monthStart = formatAppTime(new Date(), "yyyy-MM");
+    const thisMonth = paid.filter(t => formatAppTime(new Date(t.date), "yyyy-MM") === monthStart);
+    const viaPractice = paid.filter(t => t.toPractice);
     const totalPlatform = paid.reduce((s, t) => s + t.platformFee, 0);
     const pendingNet = pending.reduce((s, t) => s + t.net, 0);
     const availableNet = paid
-      .filter(t => !t.directSettlement && !lockedInPayoutIds.has(t.id))
+      .filter(t => !t.directSettlement && !t.toPractice && !lockedInPayoutIds.has(t.id))
       .reduce((s, t) => s + t.net, 0);
     return {
       available: Math.max(0, availableNet),
@@ -163,6 +173,10 @@ const DoctorWallet = ({ user, doctorCountry }: Props) => {
       total: totalEarnings,
       platform: totalPlatform,
       withdrawn: totalPayoutsAmount,
+      month: thisMonth.reduce((s, t) => s + t.net, 0),
+      monthCount: thisMonth.length,
+      viaPractice: viaPractice.reduce((s, t) => s + t.net, 0),
+      viaPracticeCount: viaPractice.length,
     };
   }, [transactions, lockedInPayoutIds, totalPayoutsAmount]);
 
@@ -226,69 +240,95 @@ const DoctorWallet = ({ user, doctorCountry }: Props) => {
   return (
     <div className="space-y-6">
       {/* Hero summary */}
+      {practicePaid ? (
+        <Card className="overflow-hidden border-primary/20 bg-gradient-to-br from-primary/5 via-background to-background">
+          <CardContent className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="rounded-2xl bg-primary/10 p-3 text-primary"><Building2 className="h-6 w-6" /></div>
+              <div>
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">Your payouts</p>
+                <p className="font-display text-2xl font-bold">{paidByLabel(payout)}</p>
+                <p className="text-xs text-muted-foreground mt-1 max-w-xl">
+                  {payout?.is_owner
+                    ? "Patients' card payments go straight into your practice's bank account. Manage that account in your practice settings."
+                    : "Patients' card payments go straight to the practice, and the practice pays you. There is nothing to withdraw here."}
+                </p>
+              </div>
+            </div>
+            <div className="text-left md:text-right">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">Your consultation earnings this month</p>
+              <p className="font-display text-3xl font-bold">{fmt(summary.month)}</p>
+              <p className="text-xs text-muted-foreground mt-1">{summary.monthCount} paid consultation{summary.monthCount === 1 ? "" : "s"}</p>
+            </div>
+          </CardContent>
+        </Card>
+      ) : (
       <Card className="overflow-hidden border-primary/20 bg-gradient-to-br from-primary/5 via-background to-background">
-        <CardContent className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="rounded-2xl bg-primary/10 p-3 text-primary"><Wallet className="h-6 w-6" /></div>
-            <div>
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">Available Balance</p>
-              <p className="font-display text-3xl font-bold">{fmt(summary.available)}</p>
-              <p className="text-xs text-muted-foreground mt-1">Ready to withdraw to your bank ({currency})</p>
+          <CardContent className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="rounded-2xl bg-primary/10 p-3 text-primary"><Wallet className="h-6 w-6" /></div>
+              <div>
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">Available Balance</p>
+                <p className="font-display text-3xl font-bold">{fmt(summary.available)}</p>
+                <p className="text-xs text-muted-foreground mt-1">Ready to withdraw to your bank ({currency})</p>
+              </div>
             </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="text-right hidden sm:block">
-              <p className="text-xs text-muted-foreground">Auto weekly payout</p>
-              <Switch checked={autoWeekly} onCheckedChange={toggleAuto} />
-            </div>
-            <Dialog open={withdrawOpen} onOpenChange={setWithdrawOpen}>
-              <DialogTrigger asChild>
-                <Button className="gap-2 gradient-primary border-0 text-primary-foreground" disabled={summary.available <= 0}>
-                  <Send className="h-4 w-4" /> Request Withdrawal
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Request Withdrawal</DialogTitle>
-                  <DialogDescription>
-                    Funds will be paid to the bank account on file in Payments → Payout Settings.
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="space-y-3 py-2">
-                  <div className="flex justify-between rounded-md border p-3">
-                    <span className="text-sm text-muted-foreground">Available</span>
-                    <span className="font-semibold">{fmt(summary.available)}</span>
-                  </div>
-                  <div className="flex justify-between rounded-md border p-3">
-                    <span className="text-sm text-muted-foreground">Currency</span>
-                    <span className="font-semibold">{currency}</span>
-                  </div>
-                  {!hasBilling && (
-                    <div className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive">
-                      No bank details on file — add them in Payments first.
-                    </div>
-                  )}
-                  <p className="text-xs text-muted-foreground">Minimum payout {fmt(200)}. Processed within 1–3 business days.</p>
-                </div>
-                <DialogFooter>
-                  <Button variant="outline" onClick={() => setWithdrawOpen(false)}>Cancel</Button>
-                  <Button onClick={requestWithdrawal} disabled={requesting || !hasBilling}>
-                    {requesting && <Loader2 className="h-4 w-4 animate-spin mr-1" />}
-                    Confirm Withdrawal
+            <div className="flex items-center gap-3">
+              <div className="text-right hidden sm:block">
+                <p className="text-xs text-muted-foreground">Auto weekly payout</p>
+                <Switch checked={autoWeekly} onCheckedChange={toggleAuto} />
+              </div>
+              <Dialog open={withdrawOpen} onOpenChange={setWithdrawOpen}>
+                <DialogTrigger asChild>
+                  <Button className="gap-2 gradient-primary border-0 text-primary-foreground" disabled={summary.available <= 0}>
+                    <Send className="h-4 w-4" /> Request Withdrawal
                   </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-          </div>
-        </CardContent>
-      </Card>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Request Withdrawal</DialogTitle>
+                    <DialogDescription>
+                      Funds will be paid to the bank account on file in Payments → Payout Settings.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-3 py-2">
+                    <div className="flex justify-between rounded-md border p-3">
+                      <span className="text-sm text-muted-foreground">Available</span>
+                      <span className="font-semibold">{fmt(summary.available)}</span>
+                    </div>
+                    <div className="flex justify-between rounded-md border p-3">
+                      <span className="text-sm text-muted-foreground">Currency</span>
+                      <span className="font-semibold">{currency}</span>
+                    </div>
+                    {!hasBilling && (
+                      <div className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive">
+                        No bank details on file — add them in Payments first.
+                      </div>
+                    )}
+                    <p className="text-xs text-muted-foreground">Minimum payout {fmt(200)}. Processed within 1–3 business days.</p>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setWithdrawOpen(false)}>Cancel</Button>
+                    <Button onClick={requestWithdrawal} disabled={requesting || !hasBilling}>
+                      {requesting && <Loader2 className="h-4 w-4 animate-spin mr-1" />}
+                      Confirm Withdrawal
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Summary cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <SummaryCard icon={<Clock className="h-5 w-5" />} label="Pending Balance" value={fmt(summary.pending)} hint="Awaiting completion" />
         <SummaryCard icon={<TrendingUp className="h-5 w-5" />} label="Total Earnings" value={fmt(summary.total)} hint="Lifetime net" />
         <SummaryCard icon={<Percent className="h-5 w-5" />} label="Total Platform Fees" value={fmt(summary.platform)} hint={feeSettings?.platform_fee_mode === "tiered" ? "Fixed fee per consultation band" : `${feeSettings?.platform_fee_percent ?? 0}% per consultation`} />
-        <SummaryCard icon={<Landmark className="h-5 w-5" />} label="Total Withdrawn" value={fmt(summary.withdrawn)} hint={`${payouts.filter(p => p.status === "paid").length} payouts`} />
+        {practicePaid
+          ? <SummaryCard icon={<Building2 className="h-5 w-5" />} label="Earned through practice" value={fmt(summary.viaPractice)} hint={`${summary.viaPracticeCount} consultations paid to the practice`} />
+          : <SummaryCard icon={<Landmark className="h-5 w-5" />} label="Total Withdrawn" value={fmt(summary.withdrawn)} hint={`${payouts.filter(p => p.status === "paid").length} payouts`} />}
       </div>
 
       {/* Fee transparency */}
@@ -326,7 +366,7 @@ const DoctorWallet = ({ user, doctorCountry }: Props) => {
       <Tabs defaultValue="transactions">
         <TabsList>
           <TabsTrigger value="transactions">Transactions</TabsTrigger>
-          <TabsTrigger value="payouts">Payouts</TabsTrigger>
+          {(canRequestWithdrawal(payout) || payouts.length > 0) && <TabsTrigger value="payouts">Payouts</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="transactions" className="space-y-3">
@@ -363,6 +403,7 @@ const DoctorWallet = ({ user, doctorCountry }: Props) => {
                           <TableHead className="text-right">Platform</TableHead>
                           <TableHead className="text-right">Processing</TableHead>
                           <TableHead className="text-right">Net</TableHead>
+                          <TableHead>Paid to</TableHead>
                           <TableHead>Status</TableHead>
                         </TableRow>
                       </TableHeader>
@@ -376,6 +417,7 @@ const DoctorWallet = ({ user, doctorCountry }: Props) => {
                             <TableCell className="text-right text-xs text-muted-foreground">−{fmt(t.platformFee)}</TableCell>
                             <TableCell className="text-right text-xs text-muted-foreground">−{fmt(t.processingFee)}</TableCell>
                             <TableCell className="text-right font-semibold text-sm">{fmt(t.net)}</TableCell>
+                            <TableCell className="text-xs">{t.paidTo}</TableCell>
                             <TableCell><Badge variant="outline" className={STATUS_BADGE[t.status].cls}>{STATUS_BADGE[t.status].label}</Badge></TableCell>
                           </TableRow>
                         ))}
@@ -399,7 +441,7 @@ const DoctorWallet = ({ user, doctorCountry }: Props) => {
                           <span className="font-semibold">{fmt(t.net)}</span>
                         </div>
                         <div className="text-[11px] text-muted-foreground">
-                          Gross {fmt(t.gross)} · Platform −{fmt(t.platformFee)} · Processing −{fmt(t.processingFee)}
+                          Gross {fmt(t.gross)} · Platform −{fmt(t.platformFee)} · Processing −{fmt(t.processingFee)} · Paid to {t.paidTo}
                         </div>
                       </div>
                     ))}

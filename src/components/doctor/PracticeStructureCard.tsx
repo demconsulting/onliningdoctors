@@ -1,23 +1,27 @@
 import { useCallback, useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Building2, Stethoscope, Search, ShieldCheck } from "lucide-react";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Loader2, Building2, Search, ShieldCheck, Mail, Clock } from "lucide-react";
 import { toast } from "sonner";
 import type { User } from "@supabase/supabase-js";
 import { Link } from "react-router-dom";
 import BankSelect from "@/components/banking/BankSelect";
 import { getSouthAfricanBank } from "@/lib/southAfricanBanks";
+import { payoutSummaryKey, usePayoutSummary } from "@/hooks/usePayoutSummary";
+import { isPaidByPractice, paidByLabel } from "@/lib/payoutTarget";
 
 interface Props { user: User }
 
 interface DoctorRow {
-  practice_type: string | null;
-  practice_id: string | null;
-  practice_approval_status: string | null;
   bhf_number: string | null;
   bank_name: string | null;
   account_name: string | null;
@@ -34,42 +38,41 @@ interface PracticeOption {
 }
 
 const PracticeStructureCard = ({ user }: Props) => {
+  const queryClient = useQueryClient();
+  const { data: payout, isLoading: payoutLoading } = usePayoutSummary(user.id);
   const [doctor, setDoctor] = useState<DoctorRow | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [type, setType] = useState<"independent" | "group_member">("independent");
   const [bank, setBank] = useState({ bank_name: "", account_name: "", account_number: "", bhf_number: "" });
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PracticeOption[]>([]);
   const [searching, setSearching] = useState(false);
-  const [practiceName, setPracticeName] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     const { data } = await supabase
       .from("doctors")
-      .select("practice_type, practice_id, practice_approval_status, bhf_number, bank_name, account_name, account_number, paystack_subaccount_code, is_payout_verified")
+      .select("bhf_number, bank_name, account_name, account_number, paystack_subaccount_code, is_payout_verified")
       .eq("profile_id", user.id)
       .maybeSingle();
     const row = (data as DoctorRow | null) ?? null;
     setDoctor(row);
     if (row) {
-      setType((row.practice_type as "independent" | "group_member") || (row.practice_id ? "group_member" : "independent"));
       setBank({
         bank_name: row.bank_name || "",
         account_name: row.account_name || "",
         account_number: row.account_number || "",
         bhf_number: row.bhf_number || "",
       });
-      if (row.practice_id) {
-        const { data: p } = await supabase.from("practices").select("practice_name").eq("id", row.practice_id).maybeSingle();
-        setPracticeName(p?.practice_name ?? null);
-      }
     }
     setLoading(false);
   }, [user.id]);
 
   useEffect(() => { load(); }, [load]);
+
+  const refresh = async () => {
+    await Promise.all([queryClient.invalidateQueries({ queryKey: payoutSummaryKey(user.id) }), load()]);
+  };
 
   const searchPractices = async () => {
     if (query.trim().length < 2) return;
@@ -87,7 +90,7 @@ const PracticeStructureCard = ({ user }: Props) => {
     setSearching(false);
   };
 
-  const saveIndependent = async () => {
+  const saveBank = async () => {
     if (!getSouthAfricanBank(bank.bank_name) || !bank.account_name.trim() || !bank.account_number.trim()) {
       toast.error("Bank name, account holder and account number are required");
       return;
@@ -96,7 +99,6 @@ const PracticeStructureCard = ({ user }: Props) => {
     const { error } = await supabase
       .from("doctors")
       .update({
-        practice_type: "independent",
         bank_name: getSouthAfricanBank(bank.bank_name)!.name,
         account_name: bank.account_name.trim(),
         account_number: bank.account_number.trim(),
@@ -106,54 +108,103 @@ const PracticeStructureCard = ({ user }: Props) => {
     setSaving(false);
     if (error) { toast.error(error.message); return; }
     toast.success("Saved — an admin will approve your payout account");
-    load();
+    refresh();
   };
 
-  const joinPractice = async (practiceId: string) => {
+  const run = async (action: () => PromiseLike<{ error: { message: string } | null }>, success: string) => {
     setSaving(true);
-    const { error } = await supabase.rpc("request_join_practice", { _practice_id: practiceId });
+    const { error } = await action();
     setSaving(false);
-    if (error) { toast.error(error.message); return; }
-    toast.success("Request sent — the practice owner must approve you");
-    load();
+    if (error) { toast.error(error.message); return false; }
+    toast.success(success);
+    await refresh();
+    return true;
   };
 
-  if (loading) {
+  const joinPractice = (practiceId: string) =>
+    run(() => supabase.rpc("request_join_practice", { _practice_id: practiceId }), "Request sent — the practice owner must approve you");
+  const leavePractice = (message: string) => run(() => supabase.rpc("leave_practice"), message);
+  const respond = (memberId: string, accept: boolean) =>
+    run(() => supabase.rpc("respond_practice_invite", { _member_id: memberId, _accept: accept }),
+      accept ? "You joined the practice — new card bookings are paid to the practice" : "Invitation declined");
+
+  if (loading || payoutLoading) {
     return <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>;
   }
 
-  const approvalStatus = doctor?.practice_approval_status;
+  const practicePaid = isPaidByPractice(payout);
+  const invites = payout?.invites ?? [];
 
   return (
     <div className="space-y-4">
-      <Card>
-        <CardHeader>
-          <CardTitle className="font-display">Practice structure &amp; payouts</CardTitle>
-          <CardDescription>Choose how you practise — this decides where consultation payments settle.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <Button asChild variant="outline"><Link to="/practice/settings"><Building2 className="mr-2 h-4 w-4" />My Practice &amp; Medical Aid</Link></Button>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => setType("independent")}
-              className={`rounded-lg border p-4 text-left transition ${type === "independent" ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"}`}
-            >
-              <div className="flex items-center gap-2 font-semibold"><Stethoscope className="h-4 w-4 text-primary" /> Independent Doctor</div>
-              <p className="mt-1 text-xs text-muted-foreground">Payments settle straight into your own business bank account.</p>
-            </button>
-            <button
-              type="button"
-              onClick={() => setType("group_member")}
-              className={`rounded-lg border p-4 text-left transition ${type === "group_member" ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"}`}
-            >
-              <div className="flex items-center gap-2 font-semibold"><Building2 className="h-4 w-4 text-primary" /> Practice Member</div>
-              <p className="mt-1 text-xs text-muted-foreground">Payments settle into your practice's account; the practice pays you.</p>
-            </button>
-          </div>
+      {invites.map(invite => (
+        <Card key={invite.member_id} className="border-primary/40 bg-primary/5">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+            <div className="flex items-start gap-3">
+              <Mail className="mt-0.5 h-5 w-5 text-primary" />
+              <div>
+                <div className="font-semibold">{invite.practice_name} invited you to join</div>
+                <p className="text-xs text-muted-foreground">If you accept, new card bookings are paid to the practice and the practice pays you. Earlier payments are not affected.</p>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <Button size="sm" disabled={saving} onClick={() => respond(invite.member_id, true)}>Accept</Button>
+              <Button size="sm" variant="outline" disabled={saving} onClick={() => respond(invite.member_id, false)}>Decline</Button>
+            </div>
+          </CardContent>
+        </Card>
+      ))}
 
-          {type === "independent" && (
-            <div className="space-y-3">
+      {practicePaid ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="font-display flex items-center gap-2"><Building2 className="h-5 w-5 text-primary" /> {paidByLabel(payout)}</CardTitle>
+            <CardDescription>
+              {payout?.is_owner
+                ? "You own this practice. Patients' card payments go into the practice's bank account."
+                : "Patients' card payments go straight to the practice, and the practice pays you. You don't need bank details here."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-center gap-2">
+            {!payout?.is_ready && <Badge variant="outline">The practice's payout account is not active yet — card bookings are paused</Badge>}
+            {payout?.is_owner ? (
+              <>
+                <Button asChild variant="outline"><Link to="/practice/settings">My Practice &amp; Medical Aid</Link></Button>
+                <Button asChild variant="outline"><Link to="/practice/dashboard">Practice Team &amp; Earnings</Link></Button>
+              </>
+            ) : (
+              <AlertDialog>
+                <AlertDialogTrigger asChild><Button variant="outline" disabled={saving}>Leave practice</Button></AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Leave {payout?.practice_name}?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      New bookings will be paid into your own payout account. Consultations already paid stay with the practice.
+                      {!payout?.own_payout_ready && " You don't have your own payout account yet, so patients can't pay you by card until you add your bank details and they are approved."}
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Stay</AlertDialogCancel>
+                    <AlertDialogAction onClick={() => leavePractice("You left the practice")}>Leave practice</AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            )}
+          </CardContent>
+        </Card>
+      ) : (
+        <>
+          <Card>
+            <CardHeader>
+              <CardTitle className="font-display">Your payout account</CardTitle>
+              <CardDescription>Patients' card payments settle straight into this bank account.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {!payout?.own_payout_ready && (
+                <p className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
+                  Patients can't pay you by card until your bank details are saved and approved.
+                </p>
+              )}
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="bank_name">Bank name</Label>
@@ -173,38 +224,50 @@ const PracticeStructureCard = ({ user }: Props) => {
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <Button onClick={saveIndependent} disabled={saving}>
+                <Button onClick={saveBank} disabled={saving}>
                   {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Save banking details
                 </Button>
                 <Badge variant={doctor?.paystack_subaccount_code ? "default" : "outline"}>
                   {doctor?.paystack_subaccount_code ? "Payout account active" : "Awaiting admin approval"}
                 </Badge>
               </div>
-            </div>
-          )}
+            </CardContent>
+          </Card>
 
-          {type === "group_member" && (
-            <div className="space-y-3">
-              {doctor?.practice_id ? (
-                <div className="rounded-lg border border-border bg-muted/40 p-3 text-sm">
-                  <div className="font-medium">{practiceName || "Your practice"}</div>
-                  <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    {approvalStatus === "approved"
-                      ? "Approved — payments settle into the practice account."
-                      : "Awaiting approval from the practice owner."}
+          <Card>
+            <CardHeader>
+              <CardTitle className="font-display">Practice</CardTitle>
+              <CardDescription>Join a practice to be paid by it instead. The practice then receives your card payments and pays you.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <Button asChild variant="outline"><Link to="/practice/settings"><Building2 className="mr-2 h-4 w-4" />My Practice &amp; Medical Aid</Link></Button>
+              {payout?.pending_practice_id ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-3 text-sm">
+                  <div>
+                    <div className="font-medium">{payout.pending_practice_name || "Your practice"}</div>
+                    <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                      <Clock className="h-3.5 w-3.5" />
+                      {payout.pending_reason === "practice_review"
+                        ? "The practice is waiting for admin approval."
+                        : "Waiting for the practice owner to approve you."}
+                      {" "}Until then you are still paid into your own account.
+                    </div>
                   </div>
+                  {!payout.is_owner && (
+                    <Button size="sm" variant="outline" disabled={saving} onClick={() => leavePractice("Request withdrawn")}>Withdraw request</Button>
+                  )}
                 </div>
               ) : (
                 <>
                   <div className="flex gap-2">
                     <Input
+                      aria-label="Search approved practices"
                       placeholder="Search approved practices by name or number"
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
                       onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); searchPractices(); } }}
                     />
-                    <Button type="button" variant="outline" onClick={searchPractices} disabled={searching}>
+                    <Button type="button" variant="outline" aria-label="Search" onClick={searchPractices} disabled={searching}>
                       {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
                     </Button>
                   </div>
@@ -221,12 +284,15 @@ const PracticeStructureCard = ({ user }: Props) => {
                       </div>
                     ))}
                   </div>
+                  <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <ShieldCheck className="h-3.5 w-3.5" /> You keep being paid into your own account until the practice owner approves you.
+                  </p>
                 </>
               )}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            </CardContent>
+          </Card>
+        </>
+      )}
     </div>
   );
 };

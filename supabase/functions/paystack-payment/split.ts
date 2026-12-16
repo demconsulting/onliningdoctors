@@ -23,3 +23,22 @@ export function isDirectSettlement(metadata: unknown): boolean {
   return !!record.metadata && typeof record.metadata === "object" &&
     (record.metadata as Record<string, unknown>).settlement_mode === "paystack_split";
 }
+export interface PayoutSnapshotSource {
+  target_type?: string | null;
+  practice_id?: string | null;
+  practice_name?: string | null;
+}
+
+/** Who is paid for this payment, recorded once when the payment is initialized. */
+export function payoutSnapshot(payout: PayoutSnapshotSource | null, subaccount: string) {
+  const toPractice = payout?.target_type === "practice" && !!payout.practice_id;
+  if (payout?.target_type === "practice" && !payout.practice_id) {
+    throw new Error("The practice receiving this payment could not be identified.");
+  }
+  return {
+    payout_target_type: toPractice ? "practice" as const : "doctor" as const,
+    payout_practice_id: toPractice ? payout!.practice_id! : null,
+    payout_practice_name: toPractice ? payout!.practice_name ?? null : null,
+    payout_subaccount_code: subaccount,
+  };
+}
