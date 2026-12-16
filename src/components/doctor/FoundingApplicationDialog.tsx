@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { Crown, Loader2 } from "lucide-react";
-import { useFoundingSlots } from "@/hooks/useFoundingSlots";
+import { DEFAULT_FOUNDING_LABEL, useFoundingSlots } from "@/hooks/useFoundingSlots";
 
 interface Props {
   open: boolean;
@@ -67,14 +67,14 @@ const FoundingApplicationDialog = ({ open, onOpenChange, userId, defaultSpecialt
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 font-display">
             <Crown className="h-5 w-5 text-primary" />
-            Apply for the Founding 10 Doctors Program
+            Apply for {slots?.program_label || DEFAULT_FOUNDING_LABEL}
           </DialogTitle>
           <DialogDescription>
-            Exclusive locked-in pricing, premium features, and partnership status — reserved for our first 10 founding doctors.
+            Exclusive locked-in pricing, premium features, and partnership status — reserved for our founding doctors.
             {slots && (
               <span className="mt-2 block font-semibold text-foreground">
                 {isClosed ? "Applications are currently closed." :
-                 isFull ? "All 10 founding slots are filled — joining the waitlist." :
+                 isFull ? `All ${slots.max_slots} founding positions are filled — joining the waitlist.` :
                  `${slots.remaining} of ${slots.max_slots} founding positions remaining`}
               </span>
             )}

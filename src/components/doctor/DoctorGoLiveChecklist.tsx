@@ -44,8 +44,8 @@ const DoctorGoLiveChecklist = ({ doctor, options, hasAvailability, hasPricing, o
               <CheckRow ok={hasPricing}>Consultation pricing configured</CheckRow>
             </ul>
             <div className="mt-3 flex gap-2">
-              {!availabilityReady && <Button size="sm" variant="outline" onClick={() => onNavigateTab("availability")}>Set availability</Button>}
-              {!hasPricing && <Button size="sm" variant="outline" onClick={() => onNavigateTab("pricing")}>Set pricing</Button>}
+              {!availabilityReady && <Button size="sm" variant="outline" onClick={() => onNavigateTab("schedule")}>Set availability</Button>}
+              {!hasPricing && <Button size="sm" variant="outline" onClick={() => onNavigateTab("schedule")}>Set pricing</Button>}
             </div>
           </div>
           <div className="rounded-lg border p-3">
@@ -54,7 +54,7 @@ const DoctorGoLiveChecklist = ({ doctor, options, hasAvailability, hasPricing, o
               <CheckRow ok={bankValidated}>Bank details validated with Paystack</CheckRow>
               <CheckRow ok={payoutActive}>Doctor or approved practice payout account active</CheckRow>
             </ul>
-            {!payoutActive && <Button className="mt-3" size="sm" variant="outline" onClick={() => onNavigateTab("payments")}>Review payout setup</Button>}
+            {!payoutActive && <Button className="mt-3" size="sm" variant="outline" onClick={() => onNavigateTab("earnings")}>Review payout setup</Button>}
           </div>
         </div>
         <div className="rounded-lg border p-3">

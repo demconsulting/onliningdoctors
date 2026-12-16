@@ -1,4 +1,4 @@
-import { formatAppTime } from "@/lib/datetime";
+import { appDateKey, formatAppTime, pickerDateKey } from "@/lib/datetime";
 import { loadAppointmentDisplay } from "@/lib/appointmentDisplay";
 import { lazy, Suspense, useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,7 +10,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Loader2, Search, FileText, CalendarIcon, X, Eye, RotateCcw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { format, startOfDay, endOfDay } from "date-fns";
+import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import type { User } from "@supabase/supabase-js";
 
@@ -37,6 +37,7 @@ const ITEMS_PER_PAGE = 10;
 const DoctorPrescriptions = ({ user }: DoctorPrescriptionsProps) => {
   const [prescriptions, setPrescriptions] = useState<PrescriptionRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [search, setSearch] = useState("");
   const [dateFrom, setDateFrom] = useState<Date | undefined>();
   const [dateTo, setDateTo] = useState<Date | undefined>();
@@ -44,24 +45,18 @@ const DoctorPrescriptions = ({ user }: DoctorPrescriptionsProps) => {
 
   const fetchPrescriptions = async () => {
     setLoading(true);
+    setLoadError(false);
 
-    let query = supabase
+    // Every prescription this doctor wrote; the date range is applied on screen by SAST day.
+    const { data, error } = await supabase
       .from("prescriptions" as any)
       .select("*")
       .eq("doctor_id", user.id)
       .order("created_at", { ascending: false });
 
-    if (dateFrom) {
-      query = query.gte("created_at", startOfDay(dateFrom).toISOString());
-    }
-    if (dateTo) {
-      query = query.lte("created_at", endOfDay(dateTo).toISOString());
-    }
-
-    const { data, error } = await query;
-
     if (error) {
       console.error(error);
+      setLoadError(true);
       setLoading(false);
       return;
     }
@@ -77,15 +72,18 @@ const DoctorPrescriptions = ({ user }: DoctorPrescriptionsProps) => {
     setLoading(false);
   };
 
-  useEffect(() => { fetchPrescriptions(); }, [user.id, dateFrom, dateTo]);
+  useEffect(() => { fetchPrescriptions(); }, [user.id]);
 
   const filtered = prescriptions.filter(rx => {
+    const day = appDateKey(rx.created_at);
+    if (dateFrom && day < pickerDateKey(dateFrom)) return false;
+    if (dateTo && day > pickerDateKey(dateTo)) return false;
     if (!search.trim()) return true;
     const q = search.toLowerCase();
     return (
       rx.patientName.toLowerCase().includes(q) ||
       (rx.diagnosis && rx.diagnosis.toLowerCase().includes(q)) ||
-      rx.medications.some((m: any) => m.name?.toLowerCase().includes(q))
+      (rx.medications || []).some((m: any) => m.name?.toLowerCase().includes(q))
     );
   });
 
@@ -180,6 +178,11 @@ const DoctorPrescriptions = ({ user }: DoctorPrescriptionsProps) => {
           <div className="flex justify-center py-10">
             <Loader2 className="h-6 w-6 animate-spin text-primary" />
           </div>
+        ) : loadError ? (
+          <div className="py-10 text-center text-destructive">
+            <p>Your prescriptions could not be loaded.</p>
+            <Button variant="outline" size="sm" className="mt-3" onClick={fetchPrescriptions}>Retry</Button>
+          </div>
         ) : filtered.length === 0 ? (
           <div className="py-10 text-center text-muted-foreground">
             <FileText className="mx-auto mb-3 h-10 w-10 text-muted-foreground/40" />
@@ -210,7 +213,7 @@ const DoctorPrescriptions = ({ user }: DoctorPrescriptionsProps) => {
 
                 {/* Medications summary */}
                 <div className="flex flex-wrap gap-1.5">
-                  {rx.medications.map((m: any, i: number) => (
+                  {(rx.medications || []).map((m: any, i: number) => (
                     <Badge key={i} variant="secondary" className="text-xs font-normal gap-1">
                       {m.name}
                       {m.dosage && <span className="text-muted-foreground">({m.dosage})</span>}
@@ -220,7 +223,7 @@ const DoctorPrescriptions = ({ user }: DoctorPrescriptionsProps) => {
 
                 {/* Footer info */}
                 <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
-                  <span>{rx.medications.length} medication{rx.medications.length !== 1 ? "s" : ""}</span>
+                  <span>{(rx.medications || []).length} medication{(rx.medications || []).length !== 1 ? "s" : ""}</span>
                   {rx.follow_up_date && (
                     <span>Follow-up: {formatAppTime(new Date(rx.follow_up_date), "dd MMM yyyy")}</span>
                   )}

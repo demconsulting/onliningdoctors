@@ -11,10 +11,13 @@ import { Loader2, DollarSign, MapPin, Info, AlertTriangle, CreditCard, ShieldChe
 import { useToast } from "@/hooks/use-toast";
 import type { User } from "@supabase/supabase-js";
 import { getCurrencySymbol, formatCurrency } from "@/lib/currency";
+import { TIER_ORDER, applicablePricingTiers, visiblePricingTiers, type PricingScope, type TierType } from "@/lib/pricingTiers";
 
 interface PricingTiersProps {
   user: User;
   doctorCountry?: string | null;
+  /** "fees" = card, follow-up and specialist prices; "medical_aid" = only the medical aid price. */
+  scope?: PricingScope;
 }
 
 interface ConsultationCategory {
@@ -25,8 +28,6 @@ interface ConsultationCategory {
   max_price: number;
   is_active: boolean;
 }
-
-type TierType = "private" | "medical_aid" | "follow_up" | "specialist";
 
 interface TierState {
   id?: string;
@@ -45,9 +46,8 @@ const TIER_META: Record<TierType, { label: string; icon: any; defaultName: strin
   specialist: { label: "Specialist", icon: Stethoscope, defaultName: "Specialist Consultation", defaultDesc: "Sub-specialty / extended consultation" },
 };
 
-const TIER_ORDER: TierType[] = ["private", "medical_aid", "follow_up", "specialist"];
-
-const PricingTiers = ({ user, doctorCountry }: PricingTiersProps) => {
+const PricingTiers = ({ user, doctorCountry, scope = "fees" }: PricingTiersProps) => {
+  const [specialtyName, setSpecialtyName] = useState<string | null>(null);
   const [categories, setCategories] = useState<ConsultationCategory[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("");
   const [tiers, setTiers] = useState<Record<TierType, TierState>>(() => {
@@ -75,11 +75,16 @@ const PricingTiers = ({ user, doctorCountry }: PricingTiersProps) => {
     (async () => {
       const [catRes, docRes, tierRes] = await Promise.all([
         supabase.from("consultation_categories").select("*").eq("is_active", true).order("sort_order"),
-        supabase.from("doctors").select("consultation_category_id, consultation_fee").eq("profile_id", user.id).single(),
+        supabase.from("doctors").select("consultation_category_id, consultation_fee, specialty_id").eq("profile_id", user.id).single(),
         supabase.from("doctor_pricing_tiers").select("*").eq("doctor_id", user.id),
       ]);
       if (catRes.data) setCategories(catRes.data as ConsultationCategory[]);
       if (docRes.data) setSelectedCategoryId((docRes.data as any).consultation_category_id || "");
+      const specialtyId = (docRes.data as any)?.specialty_id;
+      if (specialtyId) {
+        const { data: spec } = await supabase.from("specialties").select("name").eq("id", specialtyId).maybeSingle();
+        setSpecialtyName(spec?.name ?? null);
+      }
 
       if (tierRes.data && tierRes.data.length > 0) {
         setTiers(prev => {
@@ -111,6 +116,7 @@ const PricingTiers = ({ user, doctorCountry }: PricingTiersProps) => {
   }, [user.id]);
 
   const selectedCategory = categories.find(c => c.id === selectedCategoryId);
+  const visibleTiers = visiblePricingTiers(specialtyName, scope);
 
   const updateTier = (t: TierType, patch: Partial<TierState>) => {
     setTiers(prev => ({ ...prev, [t]: { ...prev[t], ...patch } }));
@@ -127,14 +133,14 @@ const PricingTiers = ({ user, doctorCountry }: PricingTiersProps) => {
 
   const handleSave = async () => {
     if (!selectedCategoryId) {
-      toast({ variant: "destructive", title: "Please select a consultation category" });
+      toast({ variant: "destructive", title: scope === "medical_aid" ? "Choose your consultation category under Schedule & Fees first" : "Please select a consultation category" });
       return;
     }
-    if (!tiers.private.is_active) {
+    if (scope === "fees" && !tiers.private.is_active) {
       toast({ variant: "destructive", title: "Private/Card consultation is required" });
       return;
     }
-    for (const t of TIER_ORDER) {
+    for (const t of visibleTiers) {
       const err = validateTier(tiers[t]);
       if (err) {
         toast({ variant: "destructive", title: `${TIER_META[t].label}: ${err}` });
@@ -146,7 +152,7 @@ const PricingTiers = ({ user, doctorCountry }: PricingTiersProps) => {
     setSaveError(null);
     try {
       // Upsert each tier
-      for (const t of TIER_ORDER) {
+      for (const t of visibleTiers) {
         const tier = tiers[t];
         const payload: any = {
           doctor_id: user.id,
@@ -168,7 +174,7 @@ const PricingTiers = ({ user, doctorCountry }: PricingTiersProps) => {
       }
 
       // Sync doctors.consultation_fee = lowest active tier price (preserves directory listing)
-      const activePrices = TIER_ORDER.filter(t => tiers[t].is_active && tiers[t].price > 0).map(t => tiers[t].price);
+      const activePrices = applicablePricingTiers(specialtyName).filter(t => tiers[t].is_active && tiers[t].price > 0).map(t => tiers[t].price);
       const lowest = activePrices.length ? Math.min(...activePrices) : tiers.private.price;
       const { error: docError } = await supabase.from("doctors").update({
         consultation_category_id: selectedCategoryId,
@@ -191,7 +197,13 @@ const PricingTiers = ({ user, doctorCountry }: PricingTiersProps) => {
 
   return (
     <div className="space-y-6">
-      <Card>
+      {scope === "medical_aid" && (
+        <div>
+          <h3 className="font-display text-lg font-semibold">Medical aid consultation price</h3>
+          <p className="text-sm text-muted-foreground">Your standard fee for a medical aid consultation. Per-scheme rates and co-payments are set in the schemes list below.</p>
+        </div>
+      )}
+      {scope === "fees" && <Card>
         <CardHeader>
           <div className="flex items-center justify-between flex-wrap gap-2">
             <CardTitle className="flex items-center gap-2 font-display">
@@ -205,7 +217,7 @@ const PricingTiers = ({ user, doctorCountry }: PricingTiersProps) => {
             )}
           </div>
           <p className="text-sm text-muted-foreground mt-1">
-            Set separate fees for each consultation type. Patients see the matching fee based on how they choose to pay.
+            Set your card and follow-up fees. Your medical aid price is set in the Medical Aid tab.
           </p>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -232,10 +244,10 @@ const PricingTiers = ({ user, doctorCountry }: PricingTiersProps) => {
             </div>
           )}
         </CardContent>
-      </Card>
+      </Card>}
 
       <div className="grid gap-4 md:grid-cols-2">
-        {TIER_ORDER.map(t => {
+        {visibleTiers.map(t => {
           const meta = TIER_META[t];
           const tier = tiers[t];
           const Icon = meta.icon;
@@ -304,10 +316,10 @@ const PricingTiers = ({ user, doctorCountry }: PricingTiersProps) => {
         })}
       </div>
 
-      <div className="rounded-lg border border-dashed p-4 bg-muted/30 text-xs text-muted-foreground">
+      {scope === "medical_aid" && <div className="rounded-lg border border-dashed p-4 bg-muted/30 text-xs text-muted-foreground">
         <strong className="text-foreground">Medical Aid note:</strong> The platform records the patient's intent to use medical aid and tracks the consultation status.
         Doctors/practices handle the actual claim submission externally during Phase 1.
-      </div>
+      </div>}
 
       {saveError && (
         <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 flex items-start gap-2">
@@ -322,7 +334,7 @@ const PricingTiers = ({ user, doctorCountry }: PricingTiersProps) => {
       <div className="flex justify-end">
         <Button onClick={handleSave} disabled={saving} className="gap-2 gradient-primary border-0 text-primary-foreground">
           {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-          Save Pricing
+          {scope === "medical_aid" ? "Save medical aid price" : "Save Pricing"}
         </Button>
       </div>
 

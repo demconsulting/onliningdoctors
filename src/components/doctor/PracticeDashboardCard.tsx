@@ -6,9 +6,9 @@ import { Building2, ArrowRight } from "lucide-react";
 import { usePractice } from "@/hooks/usePractice";
 import { supabase } from "@/integrations/supabase/client";
 
-interface Props { userId: string }
+interface Props { userId: string; onJoinPractice?: () => void }
 
-const PracticeDashboardCard = ({ userId }: Props) => {
+const PracticeDashboardCard = ({ userId, onJoinPractice }: Props) => {
   const navigate = useNavigate();
   const { practice, loading } = usePractice(userId);
   const [counts, setCounts] = useState({ doctors: 0, staff: 0, appointments: 0, activePatients: 0 });
@@ -36,23 +36,26 @@ const PracticeDashboardCard = ({ userId }: Props) => {
 
   if (!practice) {
     return (
-      <Card className="mb-6 border-dashed">
+      <Card className="border-dashed">
         <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div className="flex items-center gap-3">
             <Building2 className="h-5 w-5 text-primary" />
             <div>
-              <div className="font-semibold">My Practice &amp; Medical Aid</div>
-              <div className="text-xs text-muted-foreground">Solo practice registration · BHF details</div>
+              <div className="font-semibold">Practice</div>
+              <div className="text-xs text-muted-foreground">Register your own practice (solo or group, with BHF details), or join one that is already registered.</div>
             </div>
           </div>
-          <Button size="sm" variant="outline" onClick={() => navigate("/practice/setup")}>Register my practice <ArrowRight className="ml-1 h-4 w-4" /></Button>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={() => navigate("/practice/setup")}>Register my practice <ArrowRight className="ml-1 h-4 w-4" /></Button>
+            {onJoinPractice && <Button size="sm" variant="ghost" onClick={onJoinPractice}>Join an existing practice</Button>}
+          </div>
         </CardContent>
       </Card>
     );
   }
 
   return (
-    <Card className="mb-6">
+    <Card>
       <CardContent className="p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">

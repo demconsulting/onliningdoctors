@@ -7,16 +7,13 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2, Save, Stethoscope, Upload, FileCheck, Building2, ChevronDown } from "lucide-react";
+import { Loader2, Save, Stethoscope, Upload, FileCheck, ChevronDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { User } from "@supabase/supabase-js";
 import LocationSelect from "@/components/shared/LocationSelect";
 import TagInput from "@/components/shared/TagInput";
 import AvatarUpload from "@/components/shared/AvatarUpload";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { usePractice } from "@/hooks/usePractice";
-import { useNavigate } from "react-router-dom";
-import { ArrowRight, CheckCircle2 } from "lucide-react";
 import PrescriptionSettings from "@/components/doctor/PrescriptionSettings";
 import { PROFILE_COLUMNS } from "@/lib/profileColumns";
 import { HPCSA_FORMAT_MESSAGE, isValidHpcsaNumber, normalizeHpcsaNumber } from "@/lib/hpcsa";
@@ -51,8 +48,6 @@ const DoctorProfile = ({ user }: DoctorProfileProps) => {
   const [saving, setSaving] = useState(false);
   const [specialties, setSpecialties] = useState<any[]>([]);
   const { toast } = useToast();
-  const navigate = useNavigate();
-  const { practice, loading: practiceLoading } = usePractice(user.id);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [profile, setProfile] = useState({
     full_name: "",
@@ -241,6 +236,7 @@ const DoctorProfile = ({ user }: DoctorProfileProps) => {
       license_number: _ln,
       specialty_id: _sid,
       education: _edu,
+      accepted_payment_method: _apm, // saved in the Medical Aid tab
       ...autoDoctor
     } = doctor;
 
@@ -375,25 +371,6 @@ const DoctorProfile = ({ user }: DoctorProfileProps) => {
               </div>
             </div>
           </div>
-
-          <div className="space-y-2 rounded-md border border-primary/20 bg-primary/5 p-3">
-            <Label>Accepted Payment Methods</Label>
-            <Select
-              value={doctor.accepted_payment_method}
-              onValueChange={(v) => setDoctor({ ...doctor, accepted_payment_method: v as any })}
-            >
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="both">Both — Medical Aid & Card Payments</SelectItem>
-                <SelectItem value="medical_aid_only">Medical Aid only</SelectItem>
-                <SelectItem value="card_only">Card Payments only</SelectItem>
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground">
-              Patients will only see the payment options you accept when booking with you.
-            </p>
-          </div>
-
 
           <Button onClick={handleSave} disabled={saving} className="gap-2 gradient-primary border-0 text-primary-foreground">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
@@ -585,50 +562,6 @@ const DoctorProfile = ({ user }: DoctorProfileProps) => {
 
       {/* Prescription Settings */}
       <PrescriptionSettings user={user} />
-
-
-      {/* Practice — optional, for clinics or multi-doctor practices */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 font-display">
-            <Building2 className="h-5 w-5 text-primary" /> Register a Practice (Optional)
-          </CardTitle>
-          <p className="text-sm text-muted-foreground">For clinics and multi-doctor practices only. Solo doctors can skip this.</p>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {practice ? (
-            <div className="space-y-3 rounded-lg border border-primary/20 bg-primary/5 p-4">
-              <div className="flex items-start gap-3">
-                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-                <div className="flex-1">
-                  <div className="font-semibold">{practice.practice_name}</div>
-                  <div className="text-xs text-muted-foreground">
-                    Practice #{practice.practice_number} · {practice.email} · {practice.phone}
-                  </div>
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" size="sm" variant="outline" onClick={() => navigate("/practice/settings")}>
-                  Edit practice details <ArrowRight className="ml-1 h-4 w-4" />
-                </Button>
-                <Button type="button" size="sm" variant="ghost" onClick={() => navigate("/practice/team")}>
-                  Manage team
-                </Button>
-              </div>
-            </div>
-          ) : !practiceLoading && (
-            <div className="rounded-lg border border-dashed p-5 text-center space-y-3">
-              <Building2 className="mx-auto h-8 w-8 text-primary" />
-              <p className="mx-auto max-w-md text-sm text-muted-foreground">
-                Manage a clinic? Register a practice to power your prescription letterhead, billing entity, and team.
-              </p>
-              <Button type="button" variant="outline" onClick={() => navigate("/practice/setup")} className="gap-2">
-                Register a Practice <ArrowRight className="h-4 w-4" />
-              </Button>
-            </div>
-          )}
-        </CardContent>
-      </Card>
     </div>
   );
 };

@@ -1,12 +1,12 @@
 import { formatDoctorName } from "@/lib/doctorName";
 import { useEffect, useState, lazy, Suspense } from "react";
 import { hasDoctorAccount } from "@/lib/doctorAccount";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, LayoutDashboard, Calendar, Clock, DollarSign, Stethoscope, Wallet, Sparkles, WalletCards, ShieldCheck, CalendarRange, FileText, ClipboardList, Users, Gift, Globe, Building2 } from "lucide-react";
+import { Loader2, LayoutDashboard, Calendar, Clock, Stethoscope, WalletCards, ShieldCheck, FileText, Users, MoreHorizontal } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import DoctorProfile from "@/components/doctor/DoctorProfile";
 import AvailabilityManager from "@/components/doctor/AvailabilityManager";
@@ -16,7 +16,6 @@ import DoctorOverview from "@/components/doctor/DoctorOverview";
 // Lazy-load heavy / less-frequented tabs
 const DoctorBilling = lazy(() => import("@/components/doctor/DoctorBilling"));
 const DoctorWellnessPlus = lazy(() => import("@/components/doctor/DoctorWellnessPlus"));
-const DoctorEarnings = lazy(() => import("@/components/doctor/DoctorEarnings"));
 const DoctorWallet = lazy(() => import("@/components/doctor/DoctorWallet"));
 const DoctorPrescriptions = lazy(() => import("@/components/doctor/DoctorPrescriptions"));
 const PrescriptionTemplates = lazy(() => import("@/components/doctor/PrescriptionTemplates"));
@@ -31,6 +30,15 @@ const DoctorPracticeServices = lazy(() => import("@/components/doctor/DoctorPrac
 import PracticeDashboardCard from "@/components/doctor/PracticeDashboardCard";
 const PracticeStructureCard = lazy(() => import("@/components/doctor/PracticeStructureCard"));
 import { attachPendingReferral } from "@/lib/referral";
+import SectionToggle from "@/components/doctor/SectionToggle";
+import AcceptingBookingsCard from "@/components/doctor/AcceptingBookingsCard";
+import AcceptedPaymentMethodsCard from "@/components/doctor/AcceptedPaymentMethodsCard";
+import { DOCTOR_TABS, resolveDoctorTab, type DoctorTabId } from "@/lib/doctorDashboardTabs";
+
+const TAB_ICONS: Record<DoctorTabId, typeof Calendar> = {
+  today: LayoutDashboard, appointments: Calendar, patients: Users, prescriptions: FileText, schedule: Clock,
+  earnings: WalletCards, "medical-aid": ShieldCheck, profile: Stethoscope, more: MoreHorizontal,
+};
 
 const TabFallback = () => (
   <div className="flex items-center justify-center py-12" role="status" aria-label="Loading">
@@ -42,7 +50,7 @@ const DoctorDashboard = () => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [isDoctor, setIsDoctor] = useState(false);
-  const [activeTab, setActiveTab] = useState("dashboard");
+  const [params, setParams] = useSearchParams();
   const [doctorDisplayName, setDoctorDisplayName] = useState("Doctor");
   const [doctorCountry, setDoctorCountry] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -112,6 +120,27 @@ const DoctorDashboard = () => {
     );
   }
 
+  const { tab: activeTab, view: legacyView } = resolveDoctorTab(params.get("tab"));
+  const view = params.get("view") || legacyView;
+  // Old tab names (from saved links and older buttons) still land on the right tab.
+  const go = (tab: string, nextView?: string) => setParams(prev => {
+    const next = new URLSearchParams(prev);
+    const target = resolveDoctorTab(tab);
+    next.set("tab", target.tab);
+    const v = nextView ?? target.view;
+    if (v) next.set("view", v); else next.delete("view");
+    return next;
+  });
+  const setView = (value: string) => go(activeTab, value);
+  const pick = (allowed: string[]) => (view && allowed.includes(view) ? view : allowed[0]);
+
+  const appointmentsView = pick(["list", "calendar"]);
+  const patientsView = pick(["online", "in-person"]);
+  const prescriptionsView = pick(["history", "templates"]);
+  const earningsView = pick(["wallet", "bank", "payouts"]);
+  const profileView = pick(["details", "changes", "practice"]);
+  const moreView = pick(["referrals", "services", "wellness"]);
+
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <Navbar />
@@ -121,145 +150,100 @@ const DoctorDashboard = () => {
           <p className="text-muted-foreground">Welcome back, {doctorDisplayName}</p>
         </div>
 
-        <PracticeDashboardCard userId={user.id} />
-
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          {/* Wrapping tab bar — tabs flow to the next line on narrow viewports */}
+        <Tabs value={activeTab} onValueChange={(tab) => go(tab)} className="space-y-6">
           <TabsList className="flex h-auto flex-wrap gap-1 p-1">
-            <TabsTrigger value="dashboard" className="gap-1.5">
-              <LayoutDashboard className="h-4 w-4" /> Dashboard
-            </TabsTrigger>
-            <TabsTrigger value="profile-changes" className="gap-1.5">
-              <ClipboardList className="h-4 w-4" /> Profile Changes
-            </TabsTrigger>
-            <TabsTrigger value="prescriptions" className="gap-1.5">
-              <FileText className="h-4 w-4" /> Prescriptions
-            </TabsTrigger>
-            <TabsTrigger value="calendar" className="gap-1.5">
-              <CalendarRange className="h-4 w-4" /> Calendar
-            </TabsTrigger>
-            <TabsTrigger value="appointments" className="gap-1.5">
-              <Calendar className="h-4 w-4" /> Appointments
-            </TabsTrigger>
-            <TabsTrigger value="assigned-patients" className="gap-1.5">
-              <Users className="h-4 w-4" /> My Patients
-            </TabsTrigger>
-            <TabsTrigger value="practice-patients" className="gap-1.5">
-              <Users className="h-4 w-4" /> Practice Patients
-            </TabsTrigger>
-            <TabsTrigger value="availability" className="gap-1.5">
-              <Clock className="h-4 w-4" /> Availability
-            </TabsTrigger>
-            <TabsTrigger value="pricing" className="gap-1.5">
-              <DollarSign className="h-4 w-4" /> Pricing
-            </TabsTrigger>
-            <TabsTrigger value="medical-aid" className="gap-1.5">
-              <ShieldCheck className="h-4 w-4" /> Medical Aid
-            </TabsTrigger>
-            <TabsTrigger value="wallet" className="gap-1.5">
-              <WalletCards className="h-4 w-4" /> Wallet
-            </TabsTrigger>
-            <TabsTrigger value="profile" className="gap-1.5">
-              <Stethoscope className="h-4 w-4" /> Profile
-            </TabsTrigger>
-            <TabsTrigger value="payments" className="gap-1.5">
-              <Wallet className="h-4 w-4" /> Payments
-            </TabsTrigger>
-            <TabsTrigger value="wellness" className="gap-1.5">
-              <Sparkles className="h-4 w-4" /> Wellness+
-            </TabsTrigger>
-            <TabsTrigger value="referrals" className="gap-1.5">
-              <Gift className="h-4 w-4" /> Referrals
-            </TabsTrigger>
-            <TabsTrigger value="practice-structure" className="gap-1.5">
-              <Building2 className="h-4 w-4" /> Practice & Payouts
-            </TabsTrigger>
-            <TabsTrigger value="practice-services" className="gap-1.5">
-              <Globe className="h-4 w-4" /> Practice Services
-            </TabsTrigger>
+            {DOCTOR_TABS.map(({ id, label }) => {
+              const Icon = TAB_ICONS[id];
+              return (
+                <TabsTrigger key={id} value={id} className="gap-1.5">
+                  <Icon className="h-4 w-4" /> {label}
+                </TabsTrigger>
+              );
+            })}
           </TabsList>
 
-          <TabsContent value="dashboard">
-            <DoctorOverview user={user} doctorCountry={doctorCountry} onNavigateTab={setActiveTab} />
+          <TabsContent value="today">
+            <DoctorOverview user={user} doctorCountry={doctorCountry} onNavigateTab={go} />
           </TabsContent>
-          <TabsContent value="profile-changes">
+
+          <TabsContent value="appointments" className="space-y-4">
+            <SectionToggle label="Appointments view" value={appointmentsView} onChange={setView}
+              options={[{ value: "list", label: "List" }, { value: "calendar", label: "Calendar" }]} />
+            {appointmentsView === "list" ? (
+              <DoctorAppointments user={user} />
+            ) : (
+              <Suspense fallback={<TabFallback />}>
+                <PracticeCalendar user={user} doctorId={user.id} canManage />
+              </Suspense>
+            )}
+          </TabsContent>
+
+          <TabsContent value="patients" className="space-y-4">
+            <SectionToggle label="Patient type" value={patientsView} onChange={setView}
+              options={[{ value: "online", label: "Online" }, { value: "in-person", label: "In-person" }]} />
+            <p className="text-sm text-muted-foreground">
+              {patientsView === "online"
+                ? "Online patients have a Doctors Onlining account and have been assigned to you. You can open the health details they shared."
+                : "In-person patients are people you see at your practice. You add them yourself, and they may not have an online account."}
+            </p>
             <Suspense fallback={<TabFallback />}>
-              <DoctorProfileChanges user={user} />
+              {patientsView === "online" ? <AssignedPatients user={user} /> : <PracticePatients user={user} />}
             </Suspense>
           </TabsContent>
-          <TabsContent value="calendar">
+
+          <TabsContent value="prescriptions" className="space-y-4">
+            <SectionToggle label="Prescriptions view" value={prescriptionsView} onChange={setView}
+              options={[{ value: "history", label: "History" }, { value: "templates", label: "Templates" }]} />
             <Suspense fallback={<TabFallback />}>
-              <PracticeCalendar user={user} doctorId={user.id} canManage />
+              {prescriptionsView === "history" ? <DoctorPrescriptions user={user} /> : <PrescriptionTemplates user={user} />}
             </Suspense>
           </TabsContent>
-          <TabsContent value="appointments">
-            <DoctorAppointments user={user} />
-          </TabsContent>
-          <TabsContent value="assigned-patients">
-            <Suspense fallback={<TabFallback />}>
-              <AssignedPatients user={user} />
-            </Suspense>
-          </TabsContent>
-          <TabsContent value="practice-patients">
-            <Suspense fallback={<TabFallback />}>
-              <PracticePatients user={user} />
-            </Suspense>
-          </TabsContent>
-          <TabsContent value="availability">
+
+          <TabsContent value="schedule" className="space-y-6">
+            <AcceptingBookingsCard userId={user.id} />
             <AvailabilityManager user={user} />
+            <PricingTiers user={user} doctorCountry={doctorCountry} scope="fees" />
           </TabsContent>
-          <TabsContent value="pricing">
-            <PricingTiers user={user} doctorCountry={doctorCountry} />
-          </TabsContent>
-          <TabsContent value="medical-aid">
+
+          <TabsContent value="earnings" className="space-y-4">
+            <SectionToggle label="Earnings and payouts view" value={earningsView} onChange={setView}
+              options={[{ value: "wallet", label: "Wallet" }, { value: "bank", label: "Bank details" }, { value: "payouts", label: "Practice & payouts" }]} />
             <Suspense fallback={<TabFallback />}>
-              <DoctorMedicalAidRequests user={user} />
-              <div className="h-4" />
+              {earningsView === "wallet" && <DoctorWallet user={user} doctorCountry={doctorCountry} />}
+              {earningsView === "bank" && <DoctorBilling user={user} />}
+              {earningsView === "payouts" && <PracticeStructureCard user={user} />}
+            </Suspense>
+          </TabsContent>
+
+          <TabsContent value="medical-aid" className="space-y-6">
+            <AcceptedPaymentMethodsCard userId={user.id} />
+            <PricingTiers user={user} doctorCountry={doctorCountry} scope="medical_aid" />
+            <Suspense fallback={<TabFallback />}>
               <DoctorMedicalAids user={user} />
+              <DoctorMedicalAidRequests user={user} />
             </Suspense>
           </TabsContent>
-          <TabsContent value="wallet">
+
+          <TabsContent value="profile" className="space-y-4">
+            <SectionToggle label="Profile view" value={profileView} onChange={setView}
+              options={[{ value: "details", label: "Profile & documents" }, { value: "changes", label: "Change requests" }, { value: "practice", label: "Practice" }]} />
+            {profileView === "details" && <DoctorProfile user={user} />}
+            {profileView === "changes" && (
+              <Suspense fallback={<TabFallback />}><DoctorProfileChanges user={user} /></Suspense>
+            )}
+            {profileView === "practice" && (
+              <PracticeDashboardCard userId={user.id} onJoinPractice={() => go("earnings", "payouts")} />
+            )}
+          </TabsContent>
+
+          <TabsContent value="more" className="space-y-4">
+            <SectionToggle label="More" value={moreView} onChange={setView}
+              options={[{ value: "referrals", label: "Referrals" }, { value: "services", label: "Practice Services" }, { value: "wellness", label: "Wellness+" }]} />
             <Suspense fallback={<TabFallback />}>
-              <DoctorWallet user={user} doctorCountry={doctorCountry} />
+              {moreView === "referrals" && <ReferralCenter user={user} />}
+              {moreView === "services" && <DoctorPracticeServices user={user} />}
+              {moreView === "wellness" && <DoctorWellnessPlus />}
             </Suspense>
-          </TabsContent>
-          <TabsContent value="profile">
-            <DoctorProfile user={user} />
-          </TabsContent>
-          <TabsContent value="payments">
-            <Suspense fallback={<TabFallback />}>
-              <DoctorBilling user={user} />
-            </Suspense>
-          </TabsContent>
-          <TabsContent value="wellness">
-            <Suspense fallback={<TabFallback />}>
-              <DoctorWellnessPlus />
-            </Suspense>
-          </TabsContent>
-          <TabsContent value="referrals">
-            <Suspense fallback={<TabFallback />}>
-              <ReferralCenter user={user} />
-            </Suspense>
-          </TabsContent>
-          <TabsContent value="practice-structure">
-            <Suspense fallback={<TabFallback />}>
-              <PracticeStructureCard user={user} />
-            </Suspense>
-          </TabsContent>
-          <TabsContent value="practice-services">
-            <Suspense fallback={<TabFallback />}>
-              <DoctorPracticeServices user={user} />
-            </Suspense>
-          </TabsContent>
-          {/* Advanced tools — accessible from the Dashboard overview */}
-          <TabsContent value="earnings">
-            <Suspense fallback={<TabFallback />}><DoctorEarnings user={user} doctorCountry={doctorCountry} /></Suspense>
-          </TabsContent>
-          <TabsContent value="prescriptions">
-            <Suspense fallback={<TabFallback />}><DoctorPrescriptions user={user} /></Suspense>
-          </TabsContent>
-          <TabsContent value="templates">
-            <Suspense fallback={<TabFallback />}><PrescriptionTemplates user={user} /></Suspense>
           </TabsContent>
         </Tabs>
       </main>

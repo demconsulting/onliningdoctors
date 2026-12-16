@@ -19,6 +19,9 @@ import ConsultationOutcomeForm from "@/components/doctor/ConsultationOutcomeForm
 import { isConsultationHistoryActive } from "@/lib/consultationHistory";
 import { loadAppointmentDisplay } from "@/lib/appointmentDisplay";
 import { formatCurrency } from "@/lib/currency";
+import { isIncompleteBooking } from "@/lib/appointmentRules";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 
 const PrescriptionForm = lazy(() => import("@/components/doctor/PrescriptionForm"));
 const PrescriptionView = lazy(() => import("@/components/doctor/PrescriptionView"));
@@ -42,6 +45,8 @@ const DoctorAppointments = ({ user }: DoctorAppointmentsProps) => {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [filter, setFilter] = useState("all");
+  const [showIncomplete, setShowIncomplete] = useState(false);
+  const [prescribed, setPrescribed] = useState<Set<string>>(new Set());
   const [notesMap, setNotesMap] = useState<Record<string, string>>({});
   const [savingNote, setSavingNote] = useState<string | null>(null);
   const [expandedDocs, setExpandedDocs] = useState<Set<string>>(new Set());
@@ -66,7 +71,7 @@ const DoctorAppointments = ({ user }: DoctorAppointmentsProps) => {
       .maybeSingle();
     const doctorIds = Array.from(new Set([user.id, doctorRow?.id, doctorRow?.profile_id].filter(Boolean) as string[]));
 
-    const [aptRes, sharingRes] = await Promise.all([
+    const [aptRes, sharingRes, rxRes] = await Promise.all([
       supabase
         .from("appointments")
         .select(
@@ -79,7 +84,9 @@ const DoctorAppointments = ({ user }: DoctorAppointmentsProps) => {
         .select("appointment_id, is_active")
         .eq("doctor_id", user.id)
         .eq("is_active", true),
+      supabase.from("prescriptions" as any).select("appointment_id").eq("doctor_id", user.id),
     ]);
+    setPrescribed(new Set(((rxRes.data as any[]) || []).map(r => r.appointment_id)));
 
     console.log("[DoctorAppointments]", {
       userId: user.id,
@@ -142,8 +149,9 @@ const DoctorAppointments = ({ user }: DoctorAppointmentsProps) => {
     else toast({ title: "Note saved" });
   };
 
-  // Doctors see all statuses except hidden awaiting_payment placeholders.
-  const visibleAppointments = appointments.filter((a) => a.status !== "awaiting_payment");
+  // Unpaid booking attempts (still awaiting payment, or expired) stay hidden unless the doctor asks for them.
+  const isIncomplete = (a: any) => a.status === "awaiting_payment" || isIncompleteBooking(a, historyClock);
+  const visibleAppointments = appointments.filter((a) => showIncomplete || !isIncomplete(a));
   const filtered = filter === "all"
     ? visibleAppointments
     : visibleAppointments.filter((a) => normalizeStatus(a.status) === filter || a.status === filter);
@@ -158,6 +166,11 @@ const DoctorAppointments = ({ user }: DoctorAppointmentsProps) => {
           <CardTitle className="flex items-center gap-2 font-display">
             <Calendar className="h-5 w-5 text-primary" /> Patient Appointments
           </CardTitle>
+          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex items-center gap-2">
+            <Checkbox id="doctor-show-incomplete" checked={showIncomplete} onCheckedChange={(v) => setShowIncomplete(v === true)} />
+            <Label htmlFor="doctor-show-incomplete" className="text-sm font-normal">Show incomplete bookings</Label>
+          </div>
           <Select value={filter} onValueChange={setFilter}>
             <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -170,6 +183,7 @@ const DoctorAppointments = ({ user }: DoctorAppointmentsProps) => {
               <SelectItem value="doctor_no_show">No-show (doctor)</SelectItem>
             </SelectContent>
           </Select>
+          </div>
         </div>
       </CardHeader>
       <CardContent>
@@ -315,8 +329,9 @@ const DoctorAppointments = ({ user }: DoctorAppointmentsProps) => {
                         doctorId={user.id}
                         patientId={apt.patient_id}
                         patientName={apt.patient?.full_name || "Patient"}
+                        onSaved={fetchAppointments}
                       />
-                      <PrescriptionView appointmentId={apt.id} viewAs="doctor" />
+                      {prescribed.has(apt.id) && <PrescriptionView appointmentId={apt.id} viewAs="doctor" />}
                     </Suspense>
                   </div>
                 )}

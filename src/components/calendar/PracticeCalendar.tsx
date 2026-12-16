@@ -1,4 +1,5 @@
 import { appointmentStatusLabel } from "@/lib/appointmentStatus";
+import { loadAppointmentDisplay } from "@/lib/appointmentDisplay";
 import { formatAppTime, appDateKey, pickerDateKey } from "@/lib/datetime";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,7 +45,7 @@ const PracticeCalendar = ({ user, doctorId, practiceId, canManage = true }: Prop
     const [{ data: appts }, { data: blks }] = await Promise.all([
       supabase
         .from("appointments")
-        .select("id, doctor_id, patient_id, patient_name, patient_phone, patient_email, scheduled_at, end_time, duration_minutes, status, call_connected_at, reason, notes, appointment_type, payment_method_type, medical_aid_request_id, patient:patient_id(full_name)")
+        .select("id, doctor_id, patient_id, patient_name, patient_phone, patient_email, scheduled_at, end_time, duration_minutes, status, call_connected_at, reason, notes, appointment_type, payment_method_type, medical_aid_request_id")
         .eq("doctor_id", doctorId)
         .gte("scheduled_at", range.from.toISOString())
         .lte("scheduled_at", range.to.toISOString())
@@ -57,7 +58,13 @@ const PracticeCalendar = ({ user, doctorId, practiceId, canManage = true }: Prop
         .gte("end_time", range.from.toISOString())
         .order("start_time"),
     ]);
-    setAppointments(appts || []);
+    // Unpaid booking attempts never held the slot, so they stay off the calendar.
+    const held = (appts || []).filter((x: any) => x.status !== "awaiting_payment" && x.status !== "expired");
+    // Names come from the appointment-scoped lookup (dependants included); walk-in entries keep their typed name.
+    const named = await loadAppointmentDisplay(held).catch(() => null);
+    setAppointments(named
+      ? named.map((x: any) => ({ ...x, patient: { full_name: x.displayDependentName || x.patient?.full_name || null } }))
+      : held);
     setBlocks(blks || []);
     setLoading(false);
   }, [doctorId, range.from, range.to]);

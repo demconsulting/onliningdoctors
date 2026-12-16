@@ -1,7 +1,11 @@
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
+/** Shown when the programme settings have no name. */
+export const DEFAULT_FOUNDING_LABEL = "Founding Doctors Programme";
+
 export interface FoundingSlots {
+  program_label?: string | null;
   approved_count: number;
   remaining: number;
   max_slots: number;
