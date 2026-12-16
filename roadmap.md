@@ -7,3 +7,5 @@
 - Real Paystack bank resolution, subaccount updates and bank settlement checks remain blocked by safe live bank/payment fixtures and test sessions.
 
 - Real signed-in availability saves and patient booking-screen checks remain blocked by unavailable external Supabase test sessions; simulated browser, public slot RPC and rolled-back database rule tests passed.
+- Real signed-in checks of the new Appointments tab (reschedule, cancel, no-show report, live call marking) remain blocked by unavailable test sessions; simulated browser and rolled-back database rule tests passed.
+- Refunds are still issued by hand: admins get an in-app "Refund to review" alert, and "Refunded" shows once a payment is marked refunded.

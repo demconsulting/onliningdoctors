@@ -1,5 +1,5 @@
 import { formatDoctorName } from "@/lib/doctorName";
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import Navbar from "@/components/layout/Navbar";
@@ -91,6 +91,15 @@ const CallPage = () => {
     };
     init();
   }, [appointmentId, navigate]);
+
+  // Records once that the call really connected; no-show reports depend on it.
+  const connectedRef = useRef(false);
+  const markConnected = useCallback(() => {
+    if (connectedRef.current || !appointmentId) return;
+    connectedRef.current = true;
+    supabase.rpc("mark_consultation_connected", { _appointment_id: appointmentId })
+      .then(({ error }) => { if (error) connectedRef.current = false; });
+  }, [appointmentId]);
 
   const onDiagnostics = useCallback((snap: DiagnosticsSnapshot) => setDiagnostics(snap), []);
 
@@ -194,6 +203,7 @@ const CallPage = () => {
               remoteUserId={remoteUserId}
               isInitiator={isInitiator}
               onEnd={() => navigate(-1)}
+              onConnected={markConnected}
               rightControls={chatToggleButton}
               onDiagnostics={isAdmin ? onDiagnostics : undefined}
             />

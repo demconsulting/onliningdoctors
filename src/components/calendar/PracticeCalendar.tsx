@@ -1,3 +1,4 @@
+import { appointmentStatusLabel } from "@/lib/appointmentStatus";
 import { formatAppTime, appDateKey, pickerDateKey } from "@/lib/datetime";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,7 +44,7 @@ const PracticeCalendar = ({ user, doctorId, practiceId, canManage = true }: Prop
     const [{ data: appts }, { data: blks }] = await Promise.all([
       supabase
         .from("appointments")
-        .select("id, doctor_id, patient_id, patient_name, patient_phone, patient_email, scheduled_at, end_time, duration_minutes, status, reason, notes, appointment_type, payment_method_type, medical_aid_request_id, patient:patient_id(full_name)")
+        .select("id, doctor_id, patient_id, patient_name, patient_phone, patient_email, scheduled_at, end_time, duration_minutes, status, call_connected_at, reason, notes, appointment_type, payment_method_type, medical_aid_request_id, patient:patient_id(full_name)")
         .eq("doctor_id", doctorId)
         .gte("scheduled_at", range.from.toISOString())
         .lte("scheduled_at", range.to.toISOString())
@@ -151,7 +152,7 @@ const PracticeCalendar = ({ user, doctorId, practiceId, canManage = true }: Prop
               {formatAppTime(start, "HH:mm")} – {formatAppTime(end, "HH:mm")}
             </div>
             {a.reason && <div className="mt-1 truncate opacity-70">{a.reason}</div>}
-            <Badge variant="outline" className="mt-1.5 text-[10px] capitalize">{a.status.replace("_", " ")}</Badge>
+            <Badge variant="outline" className="mt-1.5 text-[10px]">{appointmentStatusLabel(a)}</Badge>
           </div>
           {canManage && a.status !== "cancelled" && a.status !== "completed" && (
             <div className="flex flex-col gap-1">

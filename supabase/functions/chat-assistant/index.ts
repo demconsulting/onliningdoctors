@@ -1,4 +1,5 @@
 import { formatDoctorName } from "../_shared/doctorName.ts";
+import { appointmentStatusLabel } from "../_shared/appointmentStatus.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -331,7 +332,7 @@ async function executeTool(
 
       const { data } = await supabase
         .from("appointments")
-        .select("id, status, scheduled_at, duration_minutes, reason, doctor_id, profiles!appointments_doctor_id_fkey(full_name)")
+        .select("id, status, scheduled_at, end_time, call_connected_at, duration_minutes, reason, doctor_id, profiles!appointments_doctor_id_fkey(full_name)")
         .eq("id", args.appointmentId)
         .or(`patient_id.eq.${userId},doctor_id.eq.${userId}`)
         .single();
@@ -341,7 +342,7 @@ async function executeTool(
 
       return {
         id: data.id,
-        status: data.status,
+        status: appointmentStatusLabel(data),
         scheduledAt: data.scheduled_at,
         durationMinutes: data.duration_minutes,
         reason: data.reason,
@@ -382,7 +383,7 @@ async function executeTool(
 
       const { data } = await supabase
         .from("appointments")
-        .select("id, status, scheduled_at, duration_minutes, reason, doctor_id, profiles!appointments_doctor_id_fkey(full_name)")
+        .select("id, status, scheduled_at, end_time, call_connected_at, duration_minutes, reason, doctor_id, profiles!appointments_doctor_id_fkey(full_name)")
         .eq("patient_id", userId)
         .in("status", ["confirmed", "awaiting_payment", "pending"])
         .gte("scheduled_at", new Date().toISOString())
@@ -395,7 +396,7 @@ async function executeTool(
       return {
         appointments: data.map((a: any) => ({
           id: a.id,
-          status: a.status,
+          status: appointmentStatusLabel(a),
           scheduledAt: a.scheduled_at,
           durationMinutes: a.duration_minutes,
           reason: a.reason,

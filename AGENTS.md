@@ -31,3 +31,6 @@
 - Doctor overview completion is capped below 90% without active weekly availability, and missing availability remains visible among next actions.
 - Patient booking choices (people, bookable specialties, fee summary) come from src/lib/bookingFlow.ts and render through BookingSummaryCard in both the dashboard booking form and QuickBookDrawer, so the two entry points cannot disagree on totals or duplicates.
 - Navigation buttons use <Button asChild><Link/></Button>; never nest a button inside a link because the click is unreliable.
+- Appointment status wording comes only from supabase/functions/_shared/appointmentStatus.ts (re-exported by src/lib/appointmentStatus.ts); every patient, doctor, admin and assistant surface labels through it so raw stored values never reach the screen.
+- Patient appointment limits (refund notice, join window, no-show window, incomplete bookings) live in src/lib/appointmentRules.ts and are re-enforced by the reschedule_appointment and report_doctor_no_show RPCs; change both together.
+- appointments.cancelled_by, cancelled_at and call_connected_at are stamped by guard_appointment_update and the appointment RPCs (transaction-local app.appointment_action); clients never write them, so "who cancelled" cannot be spoofed.

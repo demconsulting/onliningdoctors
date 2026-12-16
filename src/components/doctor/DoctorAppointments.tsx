@@ -1,4 +1,5 @@
 import { formatAppTime } from "@/lib/datetime";
+import { appointmentStatus, cancellationReasonText, cancelledByLabel, humanizeStatus, statusBadgeClass } from "@/lib/appointmentStatus";
 import { lazy, Suspense, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -25,15 +26,6 @@ const PrescriptionView = lazy(() => import("@/components/doctor/PrescriptionView
 interface DoctorAppointmentsProps {
   user: SupaUser;
 }
-
-const statusColors: Record<string, string> = {
-  pending: "bg-warning/10 text-warning border-warning/20",
-  confirmed: "bg-primary/10 text-primary border-primary/20",
-  completed: "bg-success/10 text-success border-success/20",
-  cancelled: "bg-destructive/10 text-destructive border-destructive/20",
-  no_show: "bg-muted text-muted-foreground border-border",
-  doctor_no_show: "bg-destructive/10 text-destructive border-destructive/20",
-};
 
 // Map raw DB status to a normalized dashboard status.
 const normalizeStatus = (s: string | null | undefined): string => {
@@ -130,7 +122,7 @@ const DoctorAppointments = ({ user }: DoctorAppointmentsProps) => {
     if (cancellation_reason) updateData.cancellation_reason = cancellation_reason;
     const { error } = await supabase.from("appointments").update(updateData).eq("id", id).eq("doctor_id", user.id);
     if (error) toast({ variant: "destructive", title: "Error", description: error.message });
-    else { toast({ title: `Appointment ${status}` }); fetchAppointments(); }
+    else { toast({ title: `Appointment: ${appointmentStatus({ status }).label}` }); fetchAppointments(); }
   };
 
   const handleDecline = async () => {
@@ -170,11 +162,12 @@ const DoctorAppointments = ({ user }: DoctorAppointmentsProps) => {
             <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All</SelectItem>
-              <SelectItem value="pending">Pending</SelectItem>
+              <SelectItem value="pending">Awaiting confirmation</SelectItem>
               <SelectItem value="confirmed">Confirmed</SelectItem>
               <SelectItem value="completed">Completed</SelectItem>
               <SelectItem value="cancelled">Cancelled</SelectItem>
-              <SelectItem value="no_show">No Show</SelectItem>
+              <SelectItem value="no_show">No-show (patient)</SelectItem>
+              <SelectItem value="doctor_no_show">No-show (doctor)</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -234,7 +227,7 @@ const DoctorAppointments = ({ user }: DoctorAppointmentsProps) => {
                                 {formatCurrency(pay.amount, apt.doctor?.country)}
                               </span>
                               <Badge variant="outline" className={pay.status === "success" ? "bg-success/10 text-success border-success/20" : "bg-warning/10 text-warning border-warning/20"}>
-                                {pay.status === "success" ? "Paid" : pay.status}
+                                {pay.status === "success" ? "Paid" : humanizeStatus(pay.status)}
                               </Badge>
                             </>
                           );
@@ -247,9 +240,9 @@ const DoctorAppointments = ({ user }: DoctorAppointmentsProps) => {
                           {apt.dependent.chronic_conditions && <p><strong>Chronic conditions:</strong> {apt.dependent.chronic_conditions}</p>}
                         </div>
                       )}
-                      {apt.status === "cancelled" && apt.cancellation_reason && (
+                      {apt.status === "cancelled" && (
                         <p className="mt-1 flex items-center gap-1 text-xs text-destructive">
-                          <AlertCircle className="h-3 w-3" /> Cancellation reason: {apt.cancellation_reason}
+                          <AlertCircle className="h-3 w-3" /> {cancelledByLabel(apt, "doctor")} — Reason: {cancellationReasonText(apt)}
                         </p>
                       )}
                     </div>
@@ -260,9 +253,10 @@ const DoctorAppointments = ({ user }: DoctorAppointmentsProps) => {
                     const displayStatus = isExpired && (apt.status === "pending" || apt.status === "confirmed") ? "expired" : apt.status;
                     return (
                       <div className="flex items-center gap-2">
-                        <Badge variant="outline" className={displayStatus === "expired" ? "bg-muted text-muted-foreground border-border" : (statusColors[apt.status] || "")}>
-                          {displayStatus === "expired" ? "past" : apt.status}
-                        </Badge>
+                        {(() => {
+                          const shown = appointmentStatus(apt, { now: historyClock, paymentStatus: (Array.isArray(apt.payment) ? apt.payment : [apt.payment]).map((p: any) => p?.status) });
+                          return <Badge variant="outline" className={statusBadgeClass(shown.tone)}>{shown.label}</Badge>;
+                        })()}
                         {!isExpired && apt.status === "pending" && (
                           <>
                             <Button size="sm" variant="outline" onClick={() => updateStatus(apt.id, "confirmed")} className="text-primary">Confirm</Button>

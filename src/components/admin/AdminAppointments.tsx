@@ -1,21 +1,13 @@
 import { loadDoctorTitles } from "@/lib/doctorTitles";
 import { formatDoctorName } from "@/lib/doctorName";
 import { formatAppTime } from "@/lib/datetime";
+import { appointmentStatus, cancellationReasonText, cancelledByLabel, statusBadgeClass } from "@/lib/appointmentStatus";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Calendar, Loader2 } from "lucide-react";
 import { format } from "date-fns";
-
-const statusColors: Record<string, string> = {
-  pending: "bg-warning/10 text-warning border-warning/20",
-  confirmed: "bg-primary/10 text-primary border-primary/20",
-  completed: "bg-success/10 text-success border-success/20",
-  cancelled: "bg-destructive/10 text-destructive border-destructive/20",
-  no_show: "bg-muted text-muted-foreground border-border",
-  doctor_no_show: "bg-destructive/10 text-destructive border-destructive/20",
-};
 
 const AdminAppointments = () => {
   const [appointments, setAppointments] = useState<any[]>([]);
@@ -66,9 +58,9 @@ const AdminAppointments = () => {
                   <td className="py-2 pr-4">{formatDoctorName(undefined, a.doctor?.full_name)}</td>
                   <td className="py-2 pr-4 text-muted-foreground">{formatAppTime(new Date(a.scheduled_at), "MMM d, yyyy h:mm a")}</td>
                   <td className="py-2 pr-4">
-                    <Badge variant="outline" className={statusColors[a.status] || ""}>{a.status}</Badge>
+                    {(() => { const shown = appointmentStatus(a); return <Badge variant="outline" className={statusBadgeClass(shown.tone)}>{shown.label}</Badge>; })()}
                   </td>
-                  <td className="py-2 text-muted-foreground text-xs max-w-48 truncate">{a.reason || "—"}</td>
+                  <td className="py-2 text-muted-foreground text-xs max-w-64">{a.reason || "—"}{a.status === "cancelled" && <span className="block text-destructive">{cancelledByLabel(a, "staff")} — {cancellationReasonText(a)}</span>}</td>
                 </tr>
               ))}
             </tbody>

@@ -242,7 +242,10 @@ export type Database = {
       appointments: {
         Row: {
           appointment_type: string
+          call_connected_at: string | null
           cancellation_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
           created_at: string
           created_by: string | null
           dependent_id: string | null
@@ -269,7 +272,10 @@ export type Database = {
         ComputedFields: never
         Insert: {
           appointment_type?: string
+          call_connected_at?: string | null
           cancellation_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           created_at?: string
           created_by?: string | null
           dependent_id?: string | null
@@ -295,7 +301,10 @@ export type Database = {
         }
         Update: {
           appointment_type?: string
+          call_connected_at?: string | null
           cancellation_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           created_at?: string
           created_by?: string | null
           dependent_id?: string | null
@@ -7720,6 +7729,15 @@ export type Database = {
           id_type: string
         }[]
       }
+      get_patient_appointment_evidence: {
+        Args: { _appointment_ids: string[] }
+        Returns: {
+          appointment_id: string
+          has_notes: boolean
+          has_prescription: boolean
+          has_summary: boolean
+        }[]
+      }
       get_patient_id_verification_status: {
         Args: { _user: string }
         Returns: string
@@ -7862,6 +7880,10 @@ export type Database = {
         Args: { _action: string; _details: Json; _table_name: string }
         Returns: undefined
       }
+      mark_consultation_connected: {
+        Args: { _appointment_id: string }
+        Returns: undefined
+      }
       my_permissions: {
         Args: Record<PropertyKey, never>
         Returns: Database["public"]["Enums"]["app_permission"][]
@@ -7994,12 +8016,20 @@ export type Database = {
         Args: { _practice_id: string; _user_id: string }
         Returns: undefined
       }
+      report_doctor_no_show: {
+        Args: { _appointment_id: string }
+        Returns: undefined
+      }
       request_join_practice: {
         Args: { _practice_id: string }
         Returns: undefined
       }
       request_profile_change_info: {
         Args: { _change_id: string; _message: string }
+        Returns: undefined
+      }
+      reschedule_appointment: {
+        Args: { _appointment_id: string; _new_start: string }
         Returns: undefined
       }
       reserve_appointment_slot: {

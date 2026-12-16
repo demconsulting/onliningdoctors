@@ -6,7 +6,7 @@ import AppointmentList from "@/components/patient/AppointmentList";
 import DoctorAppointments from "@/components/doctor/DoctorAppointments";
 
 const appointments = vi.hoisted(() => [297,450].map((amount,index) => ({
-  id: `appointment-${index}`, patient_id: "patient", doctor_id: "doctor", status: "cancelled",
+  id: `appointment-${index}`, patient_id: "patient", doctor_id: "doctor", status: "confirmed",
   scheduled_at: "2026-12-01T10:00:00Z", duration_minutes: 30,
   payment: { amount, currency: "NGN" },
 })));
@@ -16,6 +16,7 @@ vi.mock("@/lib/appointmentDisplay", () => ({
   })),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
+  rpc: async () => ({ data: [], error: null }),
   from: (table: string) => {
     const query: any = {
       select: () => query, eq: () => query, in: () => query, order: () => query,
