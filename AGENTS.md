@@ -4,7 +4,7 @@
 - The separate group-practice dashboard uses scoped practice-admin assignments and role-checked RPCs; keep the existing practice financial dashboard independent.
 - HPCSA and individual BHF columns are generated aliases of existing license/BHF fields; edit the source fields to preserve identity approval and avoid diverging credentials.
 - Booking-directory RPCs return only active, non-banking practice/member fields rather than granting all authenticated users access to sensitive legacy rows.
-- Foundation doctor membership does not mutate doctors.practice_id or payout approval; legacy owner approval continues governing cash settlement.
+- Foundation doctor membership does not mutate doctors.practice_id or payout approval; legacy owner approval continues governing cash settlement; the one exception is removal or suspension of a doctor team member, which detaches the payout link.
 - Practice logos use private storage with authenticated reads, signed URLs and practice-scoped write policies to keep clinical assets separate.
 - Practice administrator links are created or changed only by platform admins; a global practice_admin role alone never authorizes a practice, and the legacy payout-manager relationships remain separate.
 - Practice administrator listing and removal use platform-admin-checked RPCs; removal cleans up the role only after the final link and serializes against assignment.
@@ -39,3 +39,7 @@
 - PricingTiers is rendered twice by scope (fees in Schedule & Fees, medical_aid in Medical Aid) and src/lib/pricingTiers.ts decides which tiers fit the specialty; each instance saves only its visible tiers so one tab cannot overwrite the other.
 - accepted_payment_method is saved only by AcceptedPaymentMethodsCard in the Medical Aid tab; the profile form strips it from its save to avoid overwriting it with a stale value.
 - The founding programme name and position count shown to doctors come from get_founding_slots (founding_doctor_program settings); never hard-code a number in the title.
+- A doctor's payout target is the practice only when practices.status and doctors.practice_approval_status are both approved (get_doctor_payout_target); doctors.practice_type is derived by trigger, never written, so a pending application keeps the independent target.
+- doctors.practice_id/practice_approval_status change only through the practice RPCs via private.link_doctor_practice (transaction-local app.practice_link); owners can never link a doctor without the doctor's request or accepted invitation, because it redirects their money.
+- payments.payout_target_type/payout_practice_id/name/subaccount are written once at Paystack initialize (payoutSnapshot) and frozen by trigger; practice earnings reports and the wallet's "Paid to" read this snapshot, never the doctor's current practice.
+- Doctor payout UI decisions (views, withdrawal, labels) come from src/lib/payoutTarget.ts fed by get_my_practice_payout; practice monthly earnings and CSV come from src/lib/practiceEarnings.ts.

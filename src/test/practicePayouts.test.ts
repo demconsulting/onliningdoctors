@@ -65,7 +65,7 @@ describe("practice earnings per doctor per month", () => {
     const lines = earningsCsv(rows).split("\r\n");
     expect(lines).toHaveLength(4);
     expect(lines[0]).toBe('"Month","Doctor","HPCSA number","Consultations","Consultation fees","Platform fees","Paid to practice","Currency"');
-    expect(lines[1]).toBe('"December 2026","Dr Thandi Nkosi","MP0123456","2","900.00","150.00","750.00","ZAR"');
+    expect(lines[1]).toBe('"December 2026","Dr. Thandi Nkosi","MP0123456","2","900.00","150.00","750.00","ZAR"');
     expect(lines[3]).not.toContain('"=');
   });
 });
