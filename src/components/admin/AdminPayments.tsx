@@ -4,6 +4,7 @@ import { formatAppTime } from "@/lib/datetime";
 import { formatCurrency } from "@/lib/currency";
 import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { loadDemoRecordsOrNone, withoutDemo } from "@/lib/demoRecords";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -38,11 +39,16 @@ const AdminPayments = () => {
 
   useEffect(() => {
     const load = async () => {
-      const { data } = await supabase
-        .from("payments")
-        .select("*")
-        .eq("business_unit", "doctorsonlining")
-        .order("created_at", { ascending: false });
+      const [{ data: allPayments }, demo] = await Promise.all([
+        supabase
+          .from("payments")
+          .select("*")
+          .eq("business_unit", "doctorsonlining")
+          .order("created_at", { ascending: false }),
+        loadDemoRecordsOrNone(),
+      ]);
+      // Demo and test payments are left out of the real payment list.
+      const data = allPayments ? withoutDemo(allPayments, demo) : null;
 
       if (data) {
         setPayments(data);

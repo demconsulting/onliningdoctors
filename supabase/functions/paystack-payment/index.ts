@@ -376,6 +376,18 @@ serve(async (req) => {
           status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
+      // Demo and test records never move real money.
+      if (mode === "live") {
+        const { data: demoParty, error: demoError } = await supabaseAdmin.rpc("is_demo_payment_party", {
+          _patient: user.id, _doctor: doctor_id, _practice: payout.practice_id ?? null,
+        });
+        if (demoError || demoParty !== false) {
+          return new Response(JSON.stringify({
+            error: "Demo and test accounts cannot make or receive live payments.",
+            code: "demo_payment_blocked",
+          }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        }
+      }
       const { data: bookingOptions, error: bookingOptionsError } = await supabaseAdmin
         .rpc("get_doctor_booking_options", { _doctor_id: doctor_id })
         .maybeSingle();

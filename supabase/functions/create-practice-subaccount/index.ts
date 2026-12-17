@@ -37,6 +37,12 @@ serve(async (req) => {
       "id, practice_name, email, bank_name, account_name, account_number, status, paystack_subaccount_code, is_payout_verified",
     ).eq("id", practiceId).maybeSingle();
     if (practiceError || !practice) return json({ error: "Practice not found" }, 404);
+    const { data: demoPractice, error: demoError } = await serviceClient.rpc("is_demo_payment_party", {
+      _patient: null, _doctor: null, _practice: practiceId,
+    });
+    if (demoError || demoPractice !== false) {
+      return json({ error: "This is a demo practice. Payout accounts are never created for demo records." }, 400);
+    }
     if (practice.status !== "approved") return json({ error: "Practice must be approved before creating a payout account" }, 400);
     if (practice.paystack_subaccount_code && practice.is_payout_verified && !syncBankDetails) {
       return json({ success: true, already_exists: true, subaccount_code: practice.paystack_subaccount_code });

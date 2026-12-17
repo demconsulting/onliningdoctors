@@ -5,6 +5,7 @@ import { formatCurrency } from "@/lib/currency";
 import { csvCell } from "@/lib/csvCell";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { loadDemoRecordsOrNone, withoutDemo } from "@/lib/demoRecords";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -161,7 +162,7 @@ const AdminFinancialManagement = () => {
 
   const loadAll = async () => {
     setLoading(true);
-    const [p, po, ex, rc, ct, cv, rr] = await Promise.all([
+    const [pAll, poAll, ex, rc, ct, cv, rr, demo] = await Promise.all([
       supabase.from("payments").select("*").eq("business_unit", "doctorsonlining").order("created_at", { ascending: false }),
       supabase.from("payout_requests").select("*").order("created_at", { ascending: false }),
       supabase.from("expenses").select("*").order("expense_date", { ascending: false }),
@@ -169,7 +170,11 @@ const AdminFinancialManagement = () => {
       supabase.from("expense_categories").select("*").order("sort_order"),
       (supabase as any).from("financial_currency_conversions").select("*").order("created_at", { ascending: false }),
       (supabase as any).from("referral_reward_calculations").select("appointment_id, applied_amount, decision"),
+      loadDemoRecordsOrNone(),
     ]);
+    // Demo and test records are left out of every financial figure.
+    const p = { data: withoutDemo(pAll.data as any[], demo) };
+    const po = { data: withoutDemo(poAll.data as any[], demo) };
     setPayments(p.data || []);
     setPayouts(po.data || []);
     setExpenses((ex.data as any) || []);

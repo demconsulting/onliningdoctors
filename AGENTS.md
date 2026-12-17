@@ -41,5 +41,6 @@
 - Founding programme name and count come from get_founding_slots; never hard-code them.
 - Payout target is the practice only when practice status and doctors.practice_approval_status are both approved (get_doctor_payout_target); practice_type is trigger-derived, never written.
 - Practice links change only via practice RPCs (private.link_doctor_practice); a doctor's request or accepted invite is required because it redirects their money.
-- payments.payout_* is written once at Paystack initialize and frozen; practice reports and the wallet read it, never the current practice.
-- Payout UI rules: src/lib/payoutTarget.ts; practice monthly earnings/CSV: src/lib/practiceEarnings.ts.
+- payments.payout_* is frozen at Paystack initialize; reports and the wallet read it, never the current practice.
+- Payout UI: src/lib/payoutTarget.ts; practice CSV: src/lib/practiceEarnings.ts.
+- Demo status: private.is_demo_transaction (SQL) and src/lib/demoRecords.ts only; reports and Paystack paths must use them.

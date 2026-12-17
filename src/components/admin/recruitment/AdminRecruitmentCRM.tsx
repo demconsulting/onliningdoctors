@@ -2,6 +2,7 @@ import { formatDoctorName } from "@/lib/doctorName";
 import { formatAppTime } from "@/lib/datetime";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { loadDemoRecordsOrNone, withoutDemo, withoutDemoDoctors } from "@/lib/demoRecords";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -64,14 +65,15 @@ const AdminRecruitmentCRM = () => {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [p, t, r, f, d, av, ap] = await Promise.all([
+    const [p, t, r, f, d, av, ap, demo] = await Promise.all([
       supabase.from("recruitment_prospects" as any).select("*").order("updated_at", { ascending: false }),
       supabase.from("recruitment_tasks" as any).select("*").order("due_date", { ascending: true, nullsFirst: false }),
       supabase.from("recruitment_referrals" as any).select("*").order("referral_date", { ascending: false }),
       supabase.rpc("admin_recruitment_funnel" as any),
       supabase.from("doctors").select("profile_id,title,license_number,practice_name,is_verified,is_founding_doctor,is_suspended,created_at,updated_at,profile:profiles!doctors_profile_id_fkey(full_name,phone,city,state)"),
       supabase.from("doctor_availability").select("doctor_id"),
-      supabase.from("appointments").select("doctor_id,status").eq("status", "completed"),
+      supabase.from("appointments").select("doctor_id,patient_id,status").eq("status", "completed"),
+      loadDemoRecordsOrNone(),
     ]);
     if (f.error) console.warn("admin_recruitment_funnel rpc failed:", f.error);
     if (d.error) console.warn("doctors fetch failed:", d.error);
@@ -83,9 +85,9 @@ const AdminRecruitmentCRM = () => {
     const fmap: Record<string, number> = {};
     ((f.data as any[]) || []).forEach((row: any) => { fmap[row.stage] = Number(row.current_count); });
 
-    const docs = ((d.data as any[]) || []).filter((x: any) => !x.is_suspended);
+    const docs = withoutDemoDoctors(d.data as any[], demo).filter((x: any) => !x.is_suspended);
     setDoctorProspects(buildDoctorProspectRows(docs, crmProspects));
-    setFunnel(mergeFunnelWithDoctors(fmap, docs, (av.data as any[]) || [], (ap.data as any[]) || [], crmProspects.length));
+    setFunnel(mergeFunnelWithDoctors(fmap, docs, (av.data as any[]) || [], withoutDemo(ap.data as any[], demo), crmProspects.length));
     setLoading(false);
   }, []);
 

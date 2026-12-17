@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { loadDemoRecordsOrNone, withoutDemo, withoutDemoDoctors } from "@/lib/demoRecords";
 import { Card, CardContent } from "@/components/ui/card";
 import { Loader2, TrendingUp, TrendingDown, Minus } from "lucide-react";
 import ExportMenu from "./ExportMenu";
@@ -26,20 +27,21 @@ export default function FunnelAnalytics() {
 
   useEffect(() => {
     (async () => {
-      const [funnelRes, prospectRes, doctorRes, availabilityRes, appointmentRes] = await Promise.all([
+      const [funnelRes, prospectRes, doctorRes, availabilityRes, appointmentRes, demo] = await Promise.all([
         supabase.rpc("admin_recruitment_funnel" as any),
         supabase.from("recruitment_prospects" as any).select("id"),
         supabase.from("doctors").select("profile_id,is_verified,is_founding_doctor,is_suspended"),
         supabase.from("doctor_availability").select("doctor_id"),
-        supabase.from("appointments").select("doctor_id,status").eq("status", "completed"),
+        supabase.from("appointments").select("doctor_id,patient_id,status").eq("status", "completed"),
+        loadDemoRecordsOrNone(),
       ]);
       const base: Record<string, number> = {};
       ((funnelRes.data as any[]) || []).forEach((row: any) => { base[row.stage] = Number(row.current_count); });
       const merged = mergeFunnelWithDoctors(
         base,
-        (doctorRes.data as any[]) || [],
+        withoutDemoDoctors(doctorRes.data as any[], demo),
         (availabilityRes.data as any[]) || [],
-        (appointmentRes.data as any[]) || [],
+        withoutDemo(appointmentRes.data as any[], demo),
         ((prospectRes.data as any[]) || []).length,
       );
       setRows(FUNNEL_STAGE_KEYS.map((stage) => ({

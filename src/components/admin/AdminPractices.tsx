@@ -235,6 +235,7 @@ const AdminPractices = () => {
             <CardTitle className="text-base flex items-center gap-2">
               <Building2 className="h-4 w-4 text-primary" />
               {practice.practice_name}
+              {(practice as any).is_demo && <Badge variant="outline" className="border-blue-600 text-blue-600">DEMO</Badge>}
             </CardTitle>
             <div className="text-sm text-muted-foreground flex flex-wrap gap-x-4 gap-y-1">
               <span className="flex items-center gap-1"><MapPin className="h-3 w-3" /> {practice.address || "No address"}</span>

@@ -40,6 +40,12 @@ serve(async (req) => {
     if (doctor.practice_type !== "independent") {
       return json({ error: "This doctor is a practice member — payouts route to the approved practice subaccount." }, 400);
     }
+    const { data: demoDoctor, error: demoError } = await serviceClient.rpc("is_demo_payment_party", {
+      _patient: null, _doctor: doctorId, _practice: null,
+    });
+    if (demoError || demoDoctor !== false) {
+      return json({ error: "This is a demo or test doctor. Payout accounts are never created for demo records." }, 400);
+    }
     if (!doctor.is_verified) return json({ error: "Approve the doctor before creating a payout account" }, 400);
     if (doctor.paystack_subaccount_code && doctor.is_payout_verified && !syncBankDetails) {
       return json({ success: true, already_exists: true, subaccount_code: doctor.paystack_subaccount_code });

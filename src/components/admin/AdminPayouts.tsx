@@ -4,6 +4,7 @@ import { formatAppTime } from "@/lib/datetime";
 import { formatCurrency } from "@/lib/currency";
 import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { loadDemoRecordsOrNone, withoutDemo } from "@/lib/demoRecords";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -49,10 +50,12 @@ const AdminPayouts = () => {
 
   const load = async () => {
     setLoading(true);
-    const { data } = await supabase
-      .from("payout_requests")
-      .select("*")
-      .order("created_at", { ascending: false });
+    const [{ data: allPayouts }, demo] = await Promise.all([
+      supabase.from("payout_requests").select("*").order("created_at", { ascending: false }),
+      loadDemoRecordsOrNone(),
+    ]);
+    // Demo and test doctors are never paid out, so their requests are not listed.
+    const data = allPayouts ? withoutDemo(allPayouts, demo) : null;
 
     if (data) {
       setPayouts(data);

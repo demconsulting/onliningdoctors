@@ -5,6 +5,7 @@ import { formatCurrency } from "@/lib/currency";
 import { csvCell } from "@/lib/csvCell";
 import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { loadDemoRecordsOrNone, withoutDemo } from "@/lib/demoRecords";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -41,7 +42,7 @@ const AdminFeeHistory = () => {
 
   useEffect(() => {
     const load = async () => {
-      const [{ data: payments }, { data: plan }] = await Promise.all([
+      const [{ data: payments }, { data: plan }, demo] = await Promise.all([
         supabase
           .from("payments")
           .select("*")
@@ -50,10 +51,11 @@ const AdminFeeHistory = () => {
           .order("paid_at", { ascending: false, nullsFirst: false })
           .order("created_at", { ascending: false }),
         supabase.from("platform_fee_settings").select("*").eq("is_default", true).maybeSingle(),
+        loadDemoRecordsOrNone(),
       ]);
 
       setSettings((plan as unknown as FeeSettings) ?? null);
-      const list = payments ?? [];
+      const list = withoutDemo(payments, demo);
       setRows(list);
 
       const ids = [...new Set(list.flatMap((p: any) => [p.doctor_id, p.patient_id]).filter(Boolean))];

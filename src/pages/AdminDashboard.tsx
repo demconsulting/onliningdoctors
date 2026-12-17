@@ -33,6 +33,7 @@ const loaders: Record<string, () => Promise<{ default: React.ComponentType }>> =
   "payments": () => import("@/components/admin/AdminPayments"),
   "payouts": () => import("@/components/admin/AdminPayouts"),
   "fee-history": () => import("@/components/admin/AdminFeeHistory"),
+  "demo-data": () => import("@/components/admin/AdminDemoData"),
   "ai-assistant": () => import("@/components/admin/AdminAIAssistant"),
   "countries": () => import("@/components/admin/AdminCountries"),
   "legal-documents": () => import("@/components/admin/AdminLegalDocuments"),
@@ -92,6 +93,7 @@ const AdminLegalDocuments = lazy(loaders["legal-documents"]);
 const AdminConsultationCategories = lazy(loaders["consultation-categories"]);
 const AdminFinancialSettings = lazy(loaders["financial-settings"]);
 const AdminFeeHistory = lazy(loaders["fee-history"]);
+const AdminDemoData = lazy(loaders["demo-data"]);
 const AdminEmailTest = lazy(loaders["email-test"]);
 const AdminFoundingDoctors = lazy(loaders["founding-doctors"]);
 const AdminDoctorOnboarding = lazy(loaders["doctor-onboarding"]);
@@ -184,6 +186,7 @@ const AdminDashboard = () => {
       case "payments": return <AdminPayments />;
       case "payouts": return <AdminPayouts />;
       case "fee-history": return <AdminFeeHistory />;
+      case "demo-data": return <AdminDemoData />;
       case "countries": return <AdminCountries />;
       case "legal-documents": return <AdminLegalDocuments />;
       case "ai-assistant": return <AdminAIAssistant />;

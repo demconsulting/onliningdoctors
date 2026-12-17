@@ -4,6 +4,7 @@ import { formatAppTime } from "@/lib/datetime";
 import { appointmentStatus, cancellationReasonText, cancelledByLabel, statusBadgeClass } from "@/lib/appointmentStatus";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { isDemoTransaction, loadDemoRecordsOrNone, NO_DEMO_RECORDS } from "@/lib/demoRecords";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Calendar, Loader2 } from "lucide-react";
@@ -12,8 +13,10 @@ import { format } from "date-fns";
 const AdminAppointments = () => {
   const [appointments, setAppointments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [demo, setDemo] = useState(NO_DEMO_RECORDS);
 
   useEffect(() => {
+    loadDemoRecordsOrNone().then(setDemo);
     // Admin can view appointments through doctor_id or patient_id if they have those roles
     // For full admin access, we'd need a security definer function
     supabase
@@ -36,7 +39,12 @@ const AdminAppointments = () => {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 font-display">
-          <Calendar className="h-5 w-5 text-primary" /> Appointments ({appointments.length})
+          <Calendar className="h-5 w-5 text-primary" /> Appointments ({appointments.filter((a) => !isDemoTransaction(a, demo)).length})
+          {appointments.some((a) => isDemoTransaction(a, demo)) && (
+            <span className="text-sm font-normal text-muted-foreground">
+              + {appointments.filter((a) => isDemoTransaction(a, demo)).length} demo
+            </span>
+          )}
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -54,7 +62,10 @@ const AdminAppointments = () => {
             <tbody className="divide-y divide-border">
               {appointments.map((a) => (
                 <tr key={a.id} className="text-foreground">
-                  <td className="py-2 pr-4">{a.patient?.full_name || "—"}</td>
+                  <td className="py-2 pr-4">
+                    {a.patient?.full_name || "—"}
+                    {isDemoTransaction(a, demo) && <Badge variant="outline" className="ml-2 border-blue-600 text-blue-600">DEMO</Badge>}
+                  </td>
                   <td className="py-2 pr-4">{formatDoctorName(undefined, a.doctor?.full_name)}</td>
                   <td className="py-2 pr-4 text-muted-foreground">{formatAppTime(new Date(a.scheduled_at), "MMM d, yyyy h:mm a")}</td>
                   <td className="py-2 pr-4">

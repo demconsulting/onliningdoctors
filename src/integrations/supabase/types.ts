@@ -4849,6 +4849,7 @@ export type Database = {
           email: string
           id: string
           is_active: boolean
+          is_demo: boolean
           is_medical_aid_practice: boolean
           is_payout_verified: boolean
           logo_url: string | null
@@ -4889,6 +4890,7 @@ export type Database = {
           email: string
           id?: string
           is_active?: boolean
+          is_demo?: boolean
           is_medical_aid_practice?: boolean
           is_payout_verified?: boolean
           logo_url?: string | null
@@ -4928,6 +4930,7 @@ export type Database = {
           email?: string
           id?: string
           is_active?: boolean
+          is_demo?: boolean
           is_medical_aid_practice?: boolean
           is_payout_verified?: boolean
           logo_url?: string | null
@@ -7391,6 +7394,11 @@ export type Database = {
         Args: { _referral_id: string }
         Returns: undefined
       }
+      admin_clear_demo_transactions: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      admin_demo_records: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_doctor_health_score: {
         Args: { _doctor_profile_id: string }
         Returns: Json
@@ -7819,6 +7827,10 @@ export type Database = {
         Returns: Json
       }
       is_bookable_doctor: { Args: { _doctor: string }; Returns: boolean }
+      is_demo_payment_party: {
+        Args: { _doctor: string; _patient: string; _practice: string }
+        Returns: boolean
+      }
       is_doctor_available_now: { Args: { _doctor: string }; Returns: boolean }
       is_identity_verified: { Args: { _user: string }; Returns: boolean }
       is_platform_admin: { Args: { _user_id: string }; Returns: boolean }

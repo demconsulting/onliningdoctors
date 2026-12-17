@@ -300,7 +300,12 @@ const AdminUsers = () => {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 font-display">
-            <Users className="h-5 w-5 text-primary" /> Users ({profiles.length})
+            <Users className="h-5 w-5 text-primary" /> Users ({profiles.filter((p) => !(p.test_user || p.demo_user || p.environment === "test")).length})
+            {profiles.some((p) => p.test_user || p.demo_user || p.environment === "test") && (
+              <span className="text-sm font-normal text-muted-foreground">
+                + {profiles.filter((p) => p.test_user || p.demo_user || p.environment === "test").length} demo or test
+              </span>
+            )}
           </CardTitle>
         </CardHeader>
         <CardContent>
