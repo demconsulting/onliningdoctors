@@ -66,6 +66,15 @@ export function bookingStatusLabel(status: BookingStatus): string {
   }
 }
 
+/**
+ * Patient-facing payment wording. The server only reports medical aid when the doctor
+ * accepts it and has at least one supported scheme, so "both" already implies schemes.
+ */
 export function publicBookingLabel(status: BookingStatus): string {
-  return status === "not_bookable" ? "Coming soon" : bookingStatusLabel(status);
+  switch (status) {
+    case "card_and_medical_aid": return "Medical Aid & Card Payments";
+    case "card_only": return "Card payments";
+    case "medical_aid_only": return "Medical aid only";
+    default: return "Coming soon";
+  }
 }

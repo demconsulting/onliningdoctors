@@ -11,8 +11,8 @@ interface SeoProps {
 
 const SITE_NAME = "Doctors Onlining";
 const SITE_URL = "https://doctorsonlining.com";
-const DEFAULT_IMAGE =
-  "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/cc0c1d02-8799-460c-b6d9-f7a1c059cfe4/id-preview-17a6bbd2--727c4868-8e40-4bbb-94cb-b9a28a54c514.lovable.app-1772383313363.png";
+// Served from our own public folder so shared links never depend on a preview screenshot.
+const DEFAULT_IMAGE = `${SITE_URL}/og-image.jpg`;
 
 const upsertMeta = (selector: string, attributes: Record<string, string>) => {
   let element = document.head.querySelector(selector) as HTMLMetaElement | null;

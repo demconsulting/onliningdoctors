@@ -23,6 +23,12 @@ describe("doctor booking options", () => {
   it("allows both methods only when the server enables both", () => {
     expect(bookingOptionsFromDoctor({ card_payment: true, medical_aid: true, bookable: true }).status).toBe("card_and_medical_aid");
     expect(bookingStatusLabel("card_and_medical_aid")).toBe("Card + medical aid");
+    expect(publicBookingLabel("card_and_medical_aid")).toBe("Medical Aid & Card Payments");
+  });
+
+  it("shows only card payments on doctor cards unless medical aid with schemes is also available", () => {
+    const cardOnly = bookingOptionsFromDoctor({ card_payment: true, medical_aid: false, bookable: true });
+    expect(publicBookingLabel(cardOnly.status)).toBe("Card payments");
   });
 
   it("does not mark a doctor bookable when both methods are false", () => {

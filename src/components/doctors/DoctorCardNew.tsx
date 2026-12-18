@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Star, Clock, Video, User, ShieldCheck, MessageSquare, CreditCard, HeartPulse, MapPin } from "lucide-react";
+import { Star, Clock, Video, User, ShieldCheck, CreditCard, HeartPulse, MapPin } from "lucide-react";
 import { formatCurrency } from "@/lib/currency";
 import { bookingOptionsFromDoctor, publicBookingLabel } from "@/lib/bookingOptions";
 
@@ -77,7 +77,7 @@ const DoctorCardNew = ({ doctor, onBookNextAvailable }: DoctorCardNewProps) => {
           {isAvailable ? (
             <Badge className="gap-1.5 border-0 bg-success text-success-foreground shadow-md">
               <span className="h-2 w-2 rounded-full bg-success-foreground animate-pulse" />
-              Available Now
+              Available now
             </Badge>
           ) : nextAvailableLabel ? (
             <Badge variant="secondary" className="gap-1.5 border-0 shadow-md">
@@ -131,10 +131,6 @@ const DoctorCardNew = ({ doctor, onBookNextAvailable }: DoctorCardNewProps) => {
               <span>{doctor.experience_years}+ years experience</span>
             </div>
           )}
-          <div className="flex items-center gap-2">
-            <MessageSquare className="h-4 w-4 shrink-0 text-secondary" />
-            <span className="text-secondary font-medium">Responds in ~5 mins</span>
-          </div>
           {doctor.license_number && (
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 shrink-0 text-primary/60" />

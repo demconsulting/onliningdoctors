@@ -11,12 +11,12 @@ const DoctorsHero = ({ onSeeAvailableNow }: DoctorsHeroProps) => (
     <div className="container relative mx-auto px-4 text-center">
       <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-1.5 text-sm font-medium text-primary mb-6">
         <Video className="h-4 w-4" />
-        Video Consultations Available 24/7
+        Book online any time
       </div>
       <h1 className="font-display text-4xl font-extrabold tracking-tight text-foreground md:text-5xl lg:text-6xl">
         Consult a Doctor via Video —{" "}
         <span className="bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-          Available Now
+          From Home
         </span>
       </h1>
       <p className="mx-auto mt-4 max-w-2xl text-lg text-muted-foreground md:text-xl">

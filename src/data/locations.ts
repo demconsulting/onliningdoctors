@@ -374,3 +374,7 @@ export const getStates = (country: string): string[] =>
 
 export const getCities = (country: string, state: string): string[] =>
   country && state && locations[country]?.[state] ? locations[country][state].sort() : [];
+
+/** Doctors must hold HPCSA registration, so sign-up is limited to South Africa for now. */
+export const DEFAULT_DOCTOR_COUNTRY = "South Africa";
+export const DOCTOR_COUNTRIES: string[] = [DEFAULT_DOCTOR_COUNTRY];

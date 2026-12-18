@@ -98,7 +98,7 @@ const DoctorDetail = () => {
       if (docRes.data) {
         const doc = docRes.data as any;
         doc.profile = { full_name: doc.full_name, avatar_url: doc.avatar_url, city: doc.city, country: doc.country };
-        setDoctor({ ...doc, is_available: !!slots[0] && Date.parse(slots[0].start_at) <= Date.now() + 30 * 60000 } as unknown as DoctorData);
+        setDoctor({ ...doc, is_available: isAvailableNow(slots[0]?.start_at) } as unknown as DoctorData);
 
         // Fetch consultation category if set
         if (doc.consultation_category_id) {
@@ -198,8 +198,8 @@ const DoctorDetail = () => {
               <div className="flex-1">
                 <div className="flex flex-wrap items-center gap-3">
                   <h1 className="font-display text-2xl font-bold text-foreground md:text-3xl">{displayName}</h1>
-                  <Badge variant="outline" className={doctor.is_available && booking.bookable ? "border-success/30 bg-success/10 text-success" : "border-destructive/30 bg-destructive/10 text-destructive"}>
-                    {doctor.is_available && booking.bookable ? "Available" : "Unavailable"}
+                  <Badge variant="outline" className={doctor.is_available && booking.bookable ? "border-success/30 bg-success/10 text-success" : "border-border bg-muted text-muted-foreground"}>
+                    {doctor.is_available && booking.bookable ? "Available now" : "Not available right now"}
                   </Badge>
                   <Badge variant={booking.bookable ? "outline" : "secondary"}>{publicBookingLabel(booking.status)}</Badge>
                 </div>

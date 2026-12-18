@@ -14,7 +14,7 @@ import WhatsAppButton from "@/components/doctors/WhatsAppButton";
 import type { Doctor } from "@/components/doctors/DoctorCardNew";
 import { Loader2, Stethoscope } from "lucide-react";
 import Seo from "@/components/seo/Seo";
-import { fetchDoctorSlots, firstDoctorSlot } from "@/lib/doctorSlots";
+import { fetchDoctorSlots, firstDoctorSlot, isAvailableNow } from "@/lib/doctorSlots";
 import { bookableSpecialties } from "@/lib/bookingFlow";
 
 const Doctors = () => {
@@ -55,7 +55,7 @@ const Doctors = () => {
         return {
           ...d,
           // Override the manual flag with the real-time, calendar-derived value
-          is_available: !!next && Date.parse(next.start_at) <= Date.now() + 30 * 60000,
+          is_available: isAvailableNow(next?.start_at),
           next_available_at: next?.start_at ?? null,
           profile: {
             full_name: d.full_name,

@@ -20,6 +20,15 @@ export function slotsOnDate(slots: DoctorSlot[], date: Date): DoctorSlot[] {
   return slots.filter(slot => appDateKey(slot.start_at) === pickerDateKey(date));
 }
 
+/** "Available now" means the doctor's next open slot starts within this many minutes. */
+export const AVAILABLE_NOW_MINUTES = 30;
+
+export function isAvailableNow(nextSlotStart: string | null | undefined, now: number = Date.now()): boolean {
+  if (!nextSlotStart) return false;
+  const start = Date.parse(nextSlotStart);
+  return Number.isFinite(start) && start <= now + AVAILABLE_NOW_MINUTES * 60000;
+}
+
 export function firstDoctorSlot(slots: DoctorSlot[], doctorId: string): DoctorSlot | undefined {
   return slots.filter(slot => slot.doctor_id === doctorId)
     .sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at))[0];

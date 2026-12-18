@@ -101,7 +101,7 @@ const DoctorsFilters = ({
         }`}
       >
         <span className={`h-2 w-2 rounded-full ${availableOnly ? "bg-success animate-pulse" : "bg-muted-foreground/40"}`} />
-        Available Now
+        Available now
       </button>
     </div>
   </div>
