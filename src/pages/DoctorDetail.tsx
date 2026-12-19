@@ -18,7 +18,7 @@ import {
   FileText, ChevronLeft,
 } from "lucide-react";
 import Seo from "@/components/seo/Seo";
-import { fetchDoctorSlots, type DoctorSlot } from "@/lib/doctorSlots";
+import { fetchDoctorSlots, isAvailableNow, type DoctorSlot } from "@/lib/doctorSlots";
 import { format } from "date-fns";
 import { bookingOptionsFromDoctor, publicBookingLabel } from "@/lib/bookingOptions";
 

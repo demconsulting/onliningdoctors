@@ -23,7 +23,7 @@ const DoctorSignup = () => {
   const [password, setPassword] = useState("");
   const [title, setTitle] = useState("");
   const [licenseNumber, setLicenseNumber] = useState("");
-  const [country, setCountry] = useState("");
+  const [country, setCountry] = useState(DEFAULT_DOCTOR_COUNTRY);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [loading, setLoading] = useState(false);
   const [identityError, setIdentityError] = useState<{ email: boolean; hpcsa: boolean } | null>(null);
@@ -126,7 +126,7 @@ const DoctorSignup = () => {
               <div className="space-y-2">
                 <Label htmlFor="country">Country of Operation <span className="text-destructive">*</span></Label>
                 <Select value={country} onValueChange={setCountry}>
-                  <SelectTrigger><SelectValue placeholder="Select country" /></SelectTrigger>
+                  <SelectTrigger id="country"><SelectValue placeholder="Select country" /></SelectTrigger>
                   <SelectContent>
                     {DOCTOR_COUNTRIES.map((name) => (
                       <SelectItem key={name} value={name}>{name}</SelectItem>

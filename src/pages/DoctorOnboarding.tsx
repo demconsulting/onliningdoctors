@@ -22,7 +22,7 @@ const DoctorOnboarding = () => {
   const [submitting, setSubmitting] = useState(false);
   const [title, setTitle] = useState("Dr.");
   const [licenseNumber, setLicenseNumber] = useState("");
-  const [country, setCountry] = useState("South Africa");
+  const [country, setCountry] = useState(DEFAULT_DOCTOR_COUNTRY);
   const [hpcsaError, setHpcsaError] = useState(false);
 
   useEffect(() => {
@@ -137,7 +137,7 @@ const DoctorOnboarding = () => {
               <div className="space-y-2">
                 <Label htmlFor="country">Country of Operation <span className="text-destructive">*</span></Label>
                 <Select value={country} onValueChange={setCountry}>
-                  <SelectTrigger><SelectValue placeholder="Select country" /></SelectTrigger>
+                  <SelectTrigger id="country"><SelectValue placeholder="Select country" /></SelectTrigger>
                   <SelectContent>
                     {DOCTOR_COUNTRIES.map((name) => (
                       <SelectItem key={name} value={name}>{name}</SelectItem>

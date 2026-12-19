@@ -34,10 +34,14 @@ const defaultHero: HeroContent = {
   badge: "Trusted Video Consultations",
   title: "Your Doctor,",
   highlight: "One Click Away",
-  subtitle: "",
+  subtitle: "Connect with HPCSA-registered doctors via secure video consultations. Book appointments, share documents, and get care — all from home.",
   cta_primary: "Find a Doctor",
   cta_secondary: "Get Started Free",
-  features: [],
+  features: [
+    { icon: "Video", label: "HD Video Calls", sub: "Crystal clear" },
+    { icon: "Shield", label: "Encrypted video calls", sub: "Your data is safe" },
+    { icon: "Clock", label: "Book online any time", sub: "From anywhere in South Africa" },
+  ],
   desktop_video_enabled: true,
   desktop_video_url: "",
 };

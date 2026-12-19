@@ -29,3 +29,13 @@ describe("shared doctor slots", () => {
     await expect(fetchDoctorSlots("doctor-a")).rejects.toThrow("denied");
   });
 });
+ describe('available-now window', () => {
+  it('includes a slot starting exactly 30 minutes from now, but not later', async () => {
+    const { isAvailableNow } = await import('@/lib/doctorSlots');
+    const now = Date.parse('2026-12-18T07:00:00Z');
+    expect(isAvailableNow('2026-12-18T07:30:00Z', now)).toBe(true);
+    expect(isAvailableNow('2026-12-18T07:30:01Z', now)).toBe(false);
+    expect(isAvailableNow(null, now)).toBe(false);
+    expect(isAvailableNow('2026-12-18T06:59:00Z', now)).toBe(false);
+  });
+ });

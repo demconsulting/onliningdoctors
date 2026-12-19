@@ -26,7 +26,7 @@ export const AVAILABLE_NOW_MINUTES = 30;
 export function isAvailableNow(nextSlotStart: string | null | undefined, now: number = Date.now()): boolean {
   if (!nextSlotStart) return false;
   const start = Date.parse(nextSlotStart);
-  return Number.isFinite(start) && start <= now + AVAILABLE_NOW_MINUTES * 60000;
+  return Number.isFinite(start) && start >= now && start <= now + AVAILABLE_NOW_MINUTES * 60000;
 }
 
 export function firstDoctorSlot(slots: DoctorSlot[], doctorId: string): DoctorSlot | undefined {
