@@ -7386,6 +7386,15 @@ export type Database = {
         }
         Returns: string
       }
+      admin_anonymise_user: {
+        Args: {
+          _actor: string
+          _notes?: string
+          _reason: string
+          _target: string
+        }
+        Returns: Json
+      }
       admin_approve_patient_document: {
         Args: { _doc_id: string }
         Returns: undefined
@@ -7451,6 +7460,10 @@ export type Database = {
           record_type: string
           target_patient_id: string
         }[]
+      }
+      admin_prepare_hard_delete: {
+        Args: { _actor: string; _reason: string; _target: string }
+        Returns: Json
       }
       admin_recalculate_processing_fees: {
         Args: {

@@ -1,0 +1,1 @@
+REVOKE EXECUTE ON FUNCTION public.user_delete_dependencies(uuid) FROM authenticated; GRANT EXECUTE ON FUNCTION public.user_delete_dependencies(uuid) TO service_role;

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -9,7 +10,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
-export type UserAction = "suspend" | "deactivate" | "archive" | "delete";
+export type UserAction = "suspend" | "deactivate" | "archive" | "anonymise" | "hard_delete";
 
 interface Props {
   open: boolean;
@@ -39,11 +40,17 @@ const META: Record<UserAction, { title: string; verb: string; tone: "warning" | 
     tone: "warning",
     description: "Soft-deletes the account while preserving every healthcare record. This is the safe, healthcare-compliant choice.",
   },
-  delete: {
+  anonymise: {
+    title: "Anonymise and deactivate",
+    verb: "Anonymise and deactivate",
+    tone: "destructive",
+    description: "Clears the account’s name, email, phone, address and ID details and blocks sign-in. Clinical records, prescriptions, appointments, payments and audit history are kept. This cannot be undone.",
+  },
+  hard_delete: {
     title: "Permanently Delete User",
     verb: "Permanently delete",
     tone: "destructive",
-    description: "Irreversible. Only allowed if the user has no medical, appointment, prescription, payment or audit records.",
+    description: "Irreversible. Super administrators only. Refused when any appointments, payments or retained healthcare records exist.",
   },
 };
 
@@ -54,20 +61,22 @@ const UserActionDialog = ({ open, onOpenChange, action, targetUserId, targetName
   const [confirmed, setConfirmed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [dependencies, setDependencies] = useState<Record<string, number> | null>(null);
-  const [blocked, setBlocked] = useState(false);
+  const [blocked, setBlocked] = useState(true);
+  const [typed, setTyped] = useState("");
   const { toast } = useToast();
 
   useEffect(() => {
     if (!open) {
-      setReason(""); setNotes(""); setConfirmed(false); setDependencies(null); setBlocked(false);
+      setReason(""); setNotes(""); setConfirmed(false); setDependencies(null); setBlocked(true); setTyped("");
       return;
     }
-    if (action === "delete") {
+    if (action === "hard_delete") {
       (async () => {
         const res = await supabase.functions.invoke("admin-user-action", {
           body: { action: "view", target_user_id: targetUserId },
         });
-        const deps = (res.data?.dependencies || {}) as Record<string, number>;
+        if (res.error || res.data?.error || !res.data?.dependencies) { setBlocked(true); return; }
+        const deps = res.data.dependencies as Record<string, number>;
         setDependencies(deps);
         const total = Object.values(deps).reduce((a, v) => a + Number(v || 0), 0);
         setBlocked(total > 0);
@@ -87,11 +96,11 @@ const UserActionDialog = ({ open, onOpenChange, action, targetUserId, targetName
     setSubmitting(true);
     try {
       const res = await supabase.functions.invoke("admin-user-action", {
-        body: { action, target_user_id: targetUserId, reason: reason.trim(), notes: notes.trim() || null, confirmed: true },
+        body: { action, target_user_id: targetUserId, reason: reason.trim(), notes: notes.trim() || null, confirmed: true, delete_confirmation: typed },
       });
       if (res.error) throw res.error;
       if ((res.data as any)?.error) throw new Error((res.data as any).error);
-      toast({ title: `${meta.verb} successful`, description: `${targetName} has been ${meta.verb.toLowerCase()}d.` });
+      toast({ title: `${meta.verb} successful`, description: action === "anonymise" ? "The account is deactivated; clinical and financial records are preserved." : "The account action completed." });
       onOpenChange(false);
       onDone?.();
     } catch (e: any) {
@@ -118,7 +127,7 @@ const UserActionDialog = ({ open, onOpenChange, action, targetUserId, targetName
             <AlertDescription>{meta.description}</AlertDescription>
           </Alert>
 
-          {action === "delete" && dependencies && (
+          {action === "hard_delete" && dependencies && (
             <div className="rounded-md border border-border p-3 text-sm">
               <p className="font-medium mb-1">Linked records</p>
               <ul className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-muted-foreground">
@@ -131,7 +140,7 @@ const UserActionDialog = ({ open, onOpenChange, action, targetUserId, targetName
               </ul>
               {blocked && (
                 <p className="mt-3 text-destructive text-sm">
-                  This user has linked healthcare or transaction records and cannot be permanently deleted. Archive instead.
+                  This user has linked healthcare or transaction records and cannot be permanently deleted. Anonymise and deactivate instead.
                 </p>
               )}
             </div>
@@ -153,12 +162,14 @@ const UserActionDialog = ({ open, onOpenChange, action, targetUserId, targetName
             <span>I confirm I understand this action may affect access to healthcare records.</span>
           </label>
 
+          {action === "hard_delete" && <div><Label htmlFor="delete-confirmation">Type DELETE to confirm</Label><Input id="delete-confirmation" value={typed} onChange={(e) => setTyped(e.target.value)} /></div>}
+
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>Cancel</Button>
             <Button
               variant={meta.tone === "destructive" ? "destructive" : "default"}
               onClick={submit}
-              disabled={submitting || !confirmed || reason.trim().length < 5 || (action === "delete" && blocked)}
+              disabled={submitting || !confirmed || reason.trim().length < 5 || (action === "hard_delete" && (blocked || typed !== "DELETE"))}
             >
               {submitting && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
               {meta.verb}

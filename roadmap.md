@@ -12,3 +12,5 @@
 - Real signed-in check of the regrouped nine-tab doctor dashboard remains blocked by unavailable test sessions.
 - Real signed-in checks of practice payouts (join, invite, leave, a live card payment recording its payout target) remain blocked by unavailable test sessions; simulated browser and rolled-back database rule tests passed.
 - Real signed-in check of the admin Demo Data section and a real "Clear demo transactions" run remain untested with a live admin session; simulated browser and rolled-back database rule tests passed. Demo Health still holds its existing Paystack payout account.
+
+- In progress: protect clinical/financial retention links, replace user deletion with audited anonymisation, and restrict hard deletion to empty accounts and super_admin.

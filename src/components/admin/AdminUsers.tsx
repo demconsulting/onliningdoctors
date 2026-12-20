@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Loader2, Users, KeyRound, Trash2, ShieldBan, ShieldCheck, UserCog, Archive, PowerOff, Eye, FlaskConical, Crown, Building2 } from "lucide-react";
 import ImpersonateDialog from "@/components/admin/ImpersonateDialog";
 import UserActionDialog, { type UserAction } from "@/components/admin/UserActionDialog";
-import TestDeleteDialog from "@/components/admin/TestDeleteDialog";
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -52,7 +51,6 @@ const AdminUsers = () => {
   const [impersonateTarget, setImpersonateTarget] = useState<{ userId: string; name: string } | null>(null);
   const [actionTarget, setActionTarget] = useState<{ userId: string; name: string; action: UserAction } | null>(null);
   const [viewTarget, setViewTarget] = useState<any | null>(null);
-  const [testDeleteTarget, setTestDeleteTarget] = useState<{ userId: string; name: string; isTestUser: boolean } | null>(null);
   const [practiceNames, setPracticeNames] = useState<Record<string, string>>({});
   const { toast } = useToast();
   const canImpersonate = currentUserRoles.some((r) => IMPERSONATOR_ROLES.has(r));
@@ -496,20 +494,16 @@ const AdminUsers = () => {
                                 onClick={() => setActionTarget({ userId: p.id, name: p.full_name || "User", action: "archive" })}>
                                 <Archive className="h-4 w-4" />
                               </Button>
-                              <Button variant="ghost" size="sm" title="Permanently delete user"
+                              <Button variant="ghost" size="sm" title="Anonymise and deactivate" aria-label="Anonymise and deactivate"
                                 className="text-destructive hover:text-destructive"
-                                onClick={() => setActionTarget({ userId: p.id, name: p.full_name || "User", action: "delete" })}>
+                                onClick={() => setActionTarget({ userId: p.id, name: p.full_name || "User", action: "anonymise" })}>
                                 <Trash2 className="h-4 w-4" />
                               </Button>
-                              {(p.test_user || p.demo_user || p.environment === "test") && (
-                                <Button variant="ghost" size="sm" title="Delete Test User Permanently"
-                                  className="text-destructive hover:text-destructive bg-destructive/5"
-                                  onClick={() => setTestDeleteTarget({
-                                    userId: p.id,
-                                    name: p.full_name || "User",
-                                    isTestUser: !!(p.test_user || p.demo_user || p.environment === "test"),
-                                  })}>
-                                  <FlaskConical className="h-4 w-4" />
+                              {currentUserRoles.includes("super_admin") && (
+                                <Button variant="ghost" size="sm" title="Hard delete empty account" aria-label="Hard delete empty account"
+                                  className="text-destructive hover:text-destructive"
+                                  onClick={() => setActionTarget({ userId: p.id, name: p.full_name || "User", action: "hard_delete" })}>
+                                  <Trash2 className="h-4 w-4" />
                                 </Button>
                               )}
                             </>
@@ -580,16 +574,7 @@ const AdminUsers = () => {
         />
       )}
 
-      {testDeleteTarget && (
-        <TestDeleteDialog
-          open={!!testDeleteTarget}
-          onOpenChange={(o) => { if (!o) setTestDeleteTarget(null); }}
-          targetUserId={testDeleteTarget.userId}
-          targetName={testDeleteTarget.name}
-          isTestUser={testDeleteTarget.isTestUser}
-          onDone={fetchData}
-        />
-      )}
+
 
       <Dialog open={!!viewTarget} onOpenChange={(o) => { if (!o) setViewTarget(null); }}>
         <DialogContent className="max-w-lg">
