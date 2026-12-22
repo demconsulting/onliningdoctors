@@ -13,4 +13,6 @@
 - Real signed-in checks of practice payouts (join, invite, leave, a live card payment recording its payout target) remain blocked by unavailable test sessions; simulated browser and rolled-back database rule tests passed.
 - Real signed-in check of the admin Demo Data section and a real "Clear demo transactions" run remain untested with a live admin session; simulated browser and rolled-back database rule tests passed. Demo Health still holds its existing Paystack payout account.
 
-- In progress: protect clinical/financial retention links, replace user deletion with audited anonymisation, and restrict hard deletion to empty accounts and super_admin.
+- Real signed-in Auth ban/anonymisation and empty-account hard deletion remain unchecked without a disposable external Supabase test session; rollback-only retention/permission tests, simulated admin-screen checks and all 233 unit tests passed.
+
+- Before copying/rebuilding this database from migration history, remove or squash the already-applied rollback-test migration 20261222032722 through a supported migration-history maintenance process: it requires production demo fixtures. It does not affect this existing connected database.

@@ -1,6 +1,6 @@
 -- All changes are rolled back by the caught test-only exception.
 DO $tests$
-DECLARE actor uuid; ordinary uuid; target uuid; empty_user uuid; result jsonb; before_data jsonb; after_data jsonb; n int;
+DECLARE actor uuid; ordinary uuid; target uuid; empty_user uuid; result jsonb; before_data jsonb; after_data jsonb; n int; saved_super jsonb;
 BEGIN
  SELECT user_id INTO actor FROM public.user_roles WHERE role='super_admin' LIMIT 1;
  SELECT user_id INTO ordinary FROM public.user_roles WHERE role='platform_admin' LIMIT 1;
@@ -10,10 +10,13 @@ BEGIN
   SELECT count(*) INTO n FROM pg_constraint WHERE contype='f' AND confdeltype='c' AND conrelid IN ('public.appointments'::regclass,'public.consultation_notes'::regclass,'public.consultation_messages'::regclass,'public.consultation_outcomes'::regclass,'public.prescriptions'::regclass,'public.patient_medical_info'::regclass,'public.patient_documents'::regclass,'public.profiles'::regclass,'public.doctors'::regclass);
   IF n<>0 THEN RAISE EXCEPTION 'Protected cascade still exists'; END IF;
   PERFORM set_config('request.jwt.claims',jsonb_build_object('role','service_role')::text,true);
+  SELECT to_jsonb(r) INTO saved_super FROM public.user_roles r WHERE user_id=actor AND role='super_admin';
+  DELETE FROM public.user_roles WHERE user_id=actor AND role='super_admin';
   BEGIN
    PERFORM public.admin_prepare_hard_delete(ordinary,target,'Test retention rule');
    RAISE EXCEPTION 'Platform admin hard delete allowed';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  INSERT INTO public.user_roles SELECT (jsonb_populate_record(NULL::public.user_roles,saved_super)).*;
   BEGIN
    PERFORM public.admin_prepare_hard_delete(actor,target,'Test retention rule');
    RAISE EXCEPTION 'User with appointments was deleted';

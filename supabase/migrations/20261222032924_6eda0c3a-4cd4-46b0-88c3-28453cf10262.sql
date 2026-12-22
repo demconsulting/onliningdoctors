@@ -1,0 +1,1 @@
+DO $migration$ BEGIN RAISE NOTICE 'Retention regression tests completed with rollback on the existing external database; run future regression tests from src/test/userRetention.database.sql, not as deployment migrations.'; END $migration$;

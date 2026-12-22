@@ -254,34 +254,12 @@ const AdminUsers = () => {
 
   const handleUnsuspend = async (userId: string) => {
     setSuspending(userId);
-    const userRoles = getUserRoles(userId);
-    const isDoctor = userRoles.includes("doctor");
-
     try {
-      const { error: profileError } = await supabase
-        .from("profiles")
-        .update({ is_suspended: false, suspension_reason: null })
-        .eq("id", userId);
-      if (profileError) throw profileError;
-
-      if (isDoctor) {
-        const doc = getDoctorRecord(userId);
-        if (doc) {
-          const { error: docError } = await supabase
-            .from("doctors")
-            .update({ is_suspended: false, is_available: true, suspension_reason: null })
-            .eq("id", doc.id);
-          if (docError) throw docError;
-        }
-      }
-
-      await supabase.from("notifications").insert({
-        user_id: userId,
-        title: "Account Reinstated",
-        message: "Your account has been reinstated. You can now use the platform again.",
-        type: "moderation",
-        link: isDoctor ? "/doctor" : "/dashboard",
+      const result = await supabase.functions.invoke("admin-user-action", {
+        body: { action: "unsuspend", target_user_id: userId, reason: "Administrator reinstated account" },
       });
+      if (result.error) throw result.error;
+      if (result.data?.error) throw new Error(result.data.error);
 
       const profile = profiles.find(p => p.id === userId);
       toast({ title: "User reinstated", description: `${profile?.full_name || "User"} has been reinstated.` });

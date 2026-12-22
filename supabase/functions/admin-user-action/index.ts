@@ -59,9 +59,12 @@ serve(async (req) => {
     if (!before.data) return json({ error: "User not found" }, 404);
     if (action === "anonymise") {
       // Ban and replace credentials first. A later database failure must never leave an anonymised account accessible.
+      const authBefore = await service.auth.admin.getUserById(target);
+      checked(authBefore);
+      const clearedMetadata = Object.fromEntries(Object.keys(authBefore.data.user?.user_metadata || {}).map(key => [key, null]));
       const authUpdate = await service.auth.admin.updateUserById(target, {
         ban_duration: "876000h", email: `anonymised-${target}@accounts.invalid`, phone: "",
-        password: crypto.randomUUID() + crypto.randomUUID(), user_metadata: {},
+        password: crypto.randomUUID() + crypto.randomUUID(), user_metadata: clearedMetadata,
       });
       checked(authUpdate);
       const result = await service.rpc("admin_anonymise_user", { _actor: user.id, _target: target, _reason: body.reason!.trim(), _notes: body.notes || null });
