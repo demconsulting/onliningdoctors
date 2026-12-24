@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "https://esm.sh/zod@3.25.76";
+import { doctorAccountUpdate, reinstatementNotification } from "./accountRestore.ts";
 
 const input = z.object({
   action: z.enum(["view", "suspend", "unsuspend", "deactivate", "reactivate", "archive", "delete", "anonymise", "hard_delete", "permanent_test_delete"]),
@@ -53,6 +54,7 @@ serve(async (req) => {
     if (action === "hard_delete" && !roles.has("super_admin")) return json({ error: "Only super_admin can hard delete users" }, 403);
     const targetRolesResult = await service.from("user_roles").select("role").eq("user_id", target);
     checked(targetRolesResult);
+    const targetIsDoctor = targetRolesResult.data?.some(r => r.role === "doctor") ?? false;
     if (targetRolesResult.data?.some(r => ["platform_admin", "super_admin"].includes(r.role)) && !roles.has("super_admin")) return json({ error: "Only super_admin can modify another elevated admin" }, 403);
     const before = await service.from("profiles").select("account_status").eq("id", target).maybeSingle();
     checked(before);
@@ -92,8 +94,11 @@ serve(async (req) => {
     const status = restore ? "active" : action === "suspend" ? "suspended" : action === "archive" ? "archived" : "deactivated";
     checked(await service.auth.admin.updateUserById(target, { ban_duration: restore ? "none" : "876000h" }));
     checked(await service.from("profiles").update({ account_status: status, status: restore ? "active" : status === "suspended" ? "suspended" : "deactivated", is_suspended: !restore, suspension_reason: restore ? null : body.reason }).eq("id", target));
-    checked(await service.from("doctors").update({ is_suspended: !restore, suspension_reason: restore ? null : body.reason, ...(!restore ? { is_available: false } : {}) }).eq("profile_id", target));
+    checked(await service.from("doctors").update(doctorAccountUpdate(action, body.reason)).eq("profile_id", target));
     checked(await service.from("admin_user_action_logs").insert({ admin_user_id: user.id, target_user_id: target, action_type: action, reason: body.reason!.trim(), notes: body.notes || null, previous_status: before.data.account_status, new_status: status }));
+    if (action === "unsuspend") {
+      checked(await service.from("notifications").insert(reinstatementNotification(target, targetIsDoctor)));
+    }
     return json({ success: true, new_status: status });
   } catch (err) {
     console.error("admin-user-action failed", (err as { code?: string }).code || "internal");
