@@ -966,6 +966,7 @@ export type Database = {
           id: string
           ip_address: string | null
           user_id: string
+          withdrawn_at: string | null
         }
         ComputedFields: never
         Insert: {
@@ -977,6 +978,7 @@ export type Database = {
           id?: string
           ip_address?: string | null
           user_id: string
+          withdrawn_at?: string | null
         }
         Update: {
           consent_text?: string
@@ -987,6 +989,7 @@ export type Database = {
           id?: string
           ip_address?: string | null
           user_id?: string
+          withdrawn_at?: string | null
         }
         Relationships: []
       }
@@ -1007,9 +1010,11 @@ export type Database = {
           guardian_consent_accepted_at: string
           guardian_id: string
           id: string
+          invitation_expires_at: string | null
           invitation_sent_at: string | null
           invitation_status: string
           invitation_token: string | null
+          invitation_token_hash: string | null
           linked_user_id: string | null
           medical_notes: string | null
           phone: string | null
@@ -1033,9 +1038,11 @@ export type Database = {
           guardian_consent_accepted_at?: string
           guardian_id: string
           id?: string
+          invitation_expires_at?: string | null
           invitation_sent_at?: string | null
           invitation_status?: string
           invitation_token?: string | null
+          invitation_token_hash?: string | null
           linked_user_id?: string | null
           medical_notes?: string | null
           phone?: string | null
@@ -1058,9 +1065,11 @@ export type Database = {
           guardian_consent_accepted_at?: string
           guardian_id?: string
           id?: string
+          invitation_expires_at?: string | null
           invitation_sent_at?: string | null
           invitation_status?: string
           invitation_token?: string | null
+          invitation_token_hash?: string | null
           linked_user_id?: string | null
           medical_notes?: string | null
           phone?: string | null
@@ -3787,6 +3796,7 @@ export type Database = {
           id: string
           ip_address: string | null
           user_id: string
+          withdrawn_at: string | null
         }
         ComputedFields: never
         Insert: {
@@ -3797,6 +3807,7 @@ export type Database = {
           id?: string
           ip_address?: string | null
           user_id: string
+          withdrawn_at?: string | null
         }
         Update: {
           consent_text?: string
@@ -3806,6 +3817,7 @@ export type Database = {
           id?: string
           ip_address?: string | null
           user_id?: string
+          withdrawn_at?: string | null
         }
         Relationships: []
       }
@@ -4764,8 +4776,10 @@ export type Database = {
           gender: string | null
           id: string
           id_country_code: string | null
+          id_hash_version: string | null
           id_last_four: string | null
           id_number_hash: string | null
+          id_reentry_required: boolean
           id_type: string | null
           linked_user_id: string | null
           medical_notes: string | null
@@ -4794,8 +4808,10 @@ export type Database = {
           gender?: string | null
           id?: string
           id_country_code?: string | null
+          id_hash_version?: string | null
           id_last_four?: string | null
           id_number_hash?: string | null
+          id_reentry_required?: boolean
           id_type?: string | null
           linked_user_id?: string | null
           medical_notes?: string | null
@@ -4823,8 +4839,10 @@ export type Database = {
           gender?: string | null
           id?: string
           id_country_code?: string | null
+          id_hash_version?: string | null
           id_last_four?: string | null
           id_number_hash?: string | null
+          id_reentry_required?: boolean
           id_type?: string | null
           linked_user_id?: string | null
           medical_notes?: string | null
@@ -5134,6 +5152,7 @@ export type Database = {
           gender: string | null
           id: string
           id_country_code: string | null
+          id_hash_version: string | null
           id_number: string | null
           id_number_hash: string | null
           id_type: string | null
@@ -5166,6 +5185,7 @@ export type Database = {
           gender?: string | null
           id: string
           id_country_code?: string | null
+          id_hash_version?: string | null
           id_number?: string | null
           id_number_hash?: string | null
           id_type?: string | null
@@ -5197,6 +5217,7 @@ export type Database = {
           gender?: string | null
           id?: string
           id_country_code?: string | null
+          id_hash_version?: string | null
           id_number?: string | null
           id_number_hash?: string | null
           id_type?: string | null
@@ -7583,6 +7604,10 @@ export type Database = {
       check_doctor_identity_available: {
         Args: { _email?: string; _exclude_user?: string; _hpcsa?: string }
         Returns: Json
+      }
+      claim_id_privacy_migration: {
+        Args: { _token_hash: string }
+        Returns: boolean
       }
       complete_doctor_signup: {
         Args: { _country: string; _license_number: string; _title: string }

@@ -16,3 +16,10 @@
 - Real signed-in Auth ban/anonymisation and empty-account hard deletion remain unchecked without a disposable external Supabase test session; rollback-only retention/permission tests, simulated admin-screen checks and all 233 unit tests passed.
 
 - Before copying/rebuilding this database from migration history, remove or squash the already-applied rollback-test migration 20261222032722 through a supported migration-history maintenance process: it requires production demo fixtures. It does not affect this existing connected database.
+
+## Personal-data protection
+- Migrate two raw profile IDs to peppered server-side HMAC and remove plaintext/suffix storage; clear non-convertible practice hashes with re-entry notice.
+- Hash dependant invitations and enforce seven-day expiry server-side.
+- Add consent withdrawal and enforce active consent across bookings and dependent record access.
+- Remove third-party IP/country calls and add hourly signaling cleanup.
+- Verify schema, functions, rules, patient controls and security review.
