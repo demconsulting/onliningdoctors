@@ -1013,7 +1013,6 @@ export type Database = {
           invitation_expires_at: string | null
           invitation_sent_at: string | null
           invitation_status: string
-          invitation_token: string | null
           invitation_token_hash: string | null
           linked_user_id: string | null
           medical_notes: string | null
@@ -1041,7 +1040,6 @@ export type Database = {
           invitation_expires_at?: string | null
           invitation_sent_at?: string | null
           invitation_status?: string
-          invitation_token?: string | null
           invitation_token_hash?: string | null
           linked_user_id?: string | null
           medical_notes?: string | null
@@ -1068,7 +1066,6 @@ export type Database = {
           invitation_expires_at?: string | null
           invitation_sent_at?: string | null
           invitation_status?: string
-          invitation_token?: string | null
           invitation_token_hash?: string | null
           linked_user_id?: string | null
           medical_notes?: string | null
@@ -4777,7 +4774,6 @@ export type Database = {
           id: string
           id_country_code: string | null
           id_hash_version: string | null
-          id_last_four: string | null
           id_number_hash: string | null
           id_reentry_required: boolean
           id_type: string | null
@@ -4809,7 +4805,6 @@ export type Database = {
           id?: string
           id_country_code?: string | null
           id_hash_version?: string | null
-          id_last_four?: string | null
           id_number_hash?: string | null
           id_reentry_required?: boolean
           id_type?: string | null
@@ -4840,7 +4835,6 @@ export type Database = {
           id?: string
           id_country_code?: string | null
           id_hash_version?: string | null
-          id_last_four?: string | null
           id_number_hash?: string | null
           id_reentry_required?: boolean
           id_type?: string | null
@@ -5153,7 +5147,6 @@ export type Database = {
           id: string
           id_country_code: string | null
           id_hash_version: string | null
-          id_number: string | null
           id_number_hash: string | null
           id_type: string | null
           is_suspended: boolean
@@ -5186,7 +5179,6 @@ export type Database = {
           id: string
           id_country_code?: string | null
           id_hash_version?: string | null
-          id_number?: string | null
           id_number_hash?: string | null
           id_type?: string | null
           is_suspended?: boolean
@@ -5218,7 +5210,6 @@ export type Database = {
           id?: string
           id_country_code?: string | null
           id_hash_version?: string | null
-          id_number?: string | null
           id_number_hash?: string | null
           id_type?: string | null
           is_suspended?: boolean
@@ -7788,7 +7779,6 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: {
           id_country_code: string
-          id_number: string
           id_type: string
         }[]
       }
@@ -7855,10 +7845,6 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
-      }
-      hash_identifier: {
-        Args: { _country: string; _id_type: string; _id_value: string }
-        Returns: string
       }
       invite_doctor_to_practice: {
         Args: { _identifier: string; _practice_id: string }
@@ -8183,6 +8169,18 @@ export type Database = {
         Args: { _ranges: Json }
         Returns: undefined
       }
+      save_practice_patient_private: {
+        Args: {
+          _actor: string
+          _country: string
+          _hash: string
+          _id_type: string
+          _patient: Json
+          _patient_id: string
+          _practice_id: string
+        }
+        Returns: string
+      }
       search_approved_practices: {
         Args: { _q?: string }
         Returns: {
@@ -8193,15 +8191,16 @@ export type Database = {
           practice_number: string
         }[]
       }
-      submit_patient_identity: {
+      submit_patient_identity_hmac: {
         Args: {
+          _country: string
           _file_name: string
           _file_path: string
           _file_size: number
-          _id_country_code: string
-          _id_number: string
+          _hash: string
           _id_type: string
           _mime_type: string
+          _user: string
         }
         Returns: string
       }
