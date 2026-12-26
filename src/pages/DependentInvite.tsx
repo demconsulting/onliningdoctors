@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useSearchParams, useNavigate } from "react-router-dom";
+import { useSearchParams, useNavigate, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
@@ -22,103 +22,30 @@ const DependentInvite = () => {
 
   const [loading, setLoading] = useState(true);
   const [dependent, setDependent] = useState<any>(null);
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [shareConsent, setShareConsent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    (async () => {
-      if (!token) { setLoading(false); return; }
-      const { data } = await supabase
-        .from("dependents")
-        .select("id, full_name, email, invitation_status, guardian_id, invitation_sent_at")
-        .eq("invitation_token", token)
-        .maybeSingle();
-
-      // Reject expired invitations (>72h)
-      if (data?.invitation_sent_at) {
-        const sentAt = new Date(data.invitation_sent_at).getTime();
-        const expiresAt = sentAt + 72 * 60 * 60 * 1000;
-        if (Date.now() > expiresAt) {
-          setDependent(null);
-          toast({
-            variant: "destructive",
-            title: "Invitation expired",
-            description: "This invitation link has expired. Please ask your family member to resend it.",
-          });
-          setLoading(false);
-          return;
-        }
-      }
-
-      setDependent(data);
-      setLoading(false);
-    })();
+    setDependent(token && /^[a-f0-9]{64}$/.test(token) ? { invitation_status: "pending" } : null);
+    setLoading(false);
   }, [token]);
 
   const handleAccept = async () => {
     if (!dependent) return;
     if (password.length < 8) { toast({ variant: "destructive", title: "Password must be at least 8 characters" }); return; }
-    if (password !== confirm) { toast({ variant: "destructive", title: "Passwords do not match" }); return; }
+    if (!email.trim()) { toast({ variant: "destructive", title: "Enter the invited email" }); return; }
 
     setSubmitting(true);
     try {
-      // Sign up with the dependent's email
-      const { data: signUp, error: signErr } = await supabase.auth.signUp({
-        email: dependent.email,
-        password,
-        options: {
-          data: { full_name: dependent.full_name },
-          emailRedirectTo: `${window.location.origin}/dashboard`,
-        },
-      });
-
-      // If the email already exists, ask user to sign in to link
-      if (signErr && !/registered/i.test(signErr.message)) {
-        throw signErr;
-      }
-
-      // Try to sign in (works whether new or existing)
-      const { data: signIn, error: signInErr } = await supabase.auth.signInWithPassword({
-        email: dependent.email,
-        password,
-      });
+      const { error: signInErr } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (signInErr) throw signInErr;
-      const userId = signIn.user.id;
-
-      // Link dependent to user, mark accepted
-      const consentTimestamp = new Date().toISOString();
-      const { error: linkErr } = await supabase
-        .from("dependents")
-        .update({
-          linked_user_id: userId,
-          invitation_status: "accepted",
-          consent_accepted_at: shareConsent ? consentTimestamp : null,
-          consent_version: shareConsent ? "1.0" : null,
-          invitation_token: null,
-        })
-        .eq("id", dependent.id);
-      if (linkErr) throw linkErr;
-
-      // Record consents
-      await supabase.from("dependent_consents").insert([
-        {
-          dependent_id: dependent.id,
-          user_id: userId,
-          consent_type: "adult_invitation_accepted",
-          consent_text: "I accept the invitation to link my account to this family group.",
-          consent_version: "1.0",
-        },
-        ...(shareConsent ? [{
-          dependent_id: dependent.id,
-          user_id: userId,
-          consent_type: "adult_share_records",
-          consent_text: CONSENT_SHARE_TEXT,
-          consent_version: "1.0",
-        }] : []),
-      ]);
-
+      const { data, error } = await supabase.functions.invoke("privacy-data", { body: {
+        action: "accept_invitation", token, share_records: shareConsent,
+      } });
+      if (error || data?.error || !data?.success) throw new Error("The invitation is expired, already used, or does not match your verified email. Ask your family member to resend it if needed.");
       toast({ title: "Invitation accepted", description: "Welcome to Doctors Onlining" });
       navigate("/dashboard");
     } catch (err: any) {
@@ -159,20 +86,18 @@ const DependentInvite = () => {
               </CardHeader>
               <CardContent className="space-y-4">
                 <p className="text-sm text-muted-foreground">
-                  You've been invited to create a Doctors Onlining account linked to your family group. Set your password below.
+                  Sign in with the verified email account that received this invitation. Invitations expire after seven days. New here? Create an account and verify your email first, then return to this link.
                 </p>
                 <div className="space-y-1.5">
                   <Label>Email</Label>
-                  <Input value={dependent.email} disabled />
+                  <Input aria-label="Invited email" type="email" value={email} onChange={e => setEmail(e.target.value)} />
                 </div>
                 <div className="space-y-1.5">
                   <Label>Password</Label>
-                  <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+                  <Input aria-label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
                 </div>
-                <div className="space-y-1.5">
-                  <Label>Confirm password</Label>
-                  <Input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-                </div>
+                <Link to="/signup" className="text-primary underline">Create an account</Link>
+
                 <div className="flex items-start gap-2 rounded-md border border-border p-3">
                   <Checkbox id="share" checked={shareConsent} onCheckedChange={(v) => setShareConsent(!!v)} className="mt-0.5" />
                   <Label htmlFor="share" className="cursor-pointer text-sm font-normal leading-snug">
@@ -181,7 +106,7 @@ const DependentInvite = () => {
                 </div>
                 <Button onClick={handleAccept} disabled={submitting} className="w-full">
                   {submitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-                  Accept & create account
+                  Sign in & accept invitation
                 </Button>
               </CardContent>
             </Card>

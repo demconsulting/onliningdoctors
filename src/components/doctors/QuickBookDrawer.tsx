@@ -176,7 +176,14 @@ const QuickBookDrawer = ({ doctor, defaultAt, open, onOpenChange }: QuickBookDra
       toast({ variant: "destructive", title: "Please tick the consent boxes to continue" });
       return;
     }
-    if ((window as any).__storePatientConsent) await (window as any).__storePatientConsent();
+    try {
+      if (!(window as any).__storePatientConsent) throw new Error("Please review your consent before booking.");
+      await (window as any).__storePatientConsent();
+    } catch (error: any) {
+      toast({ variant: "destructive", title: "Consent required", description: error.message });
+      return;
+    }
+
     setSubmitting(true);
     const selectedSlot = slots.find(slot => slot.startAt.getTime() === selectedStart.getTime());
     if (!selectedSlot) { setSubmitting(false); return; }

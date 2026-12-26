@@ -1007,7 +1007,7 @@ export type Database = {
           emergency_contact_phone: string | null
           full_name: string
           gender: string | null
-          guardian_consent_accepted_at: string
+          guardian_consent_accepted_at: string | null
           guardian_id: string
           id: string
           invitation_expires_at: string | null
@@ -1034,7 +1034,7 @@ export type Database = {
           emergency_contact_phone?: string | null
           full_name: string
           gender?: string | null
-          guardian_consent_accepted_at?: string
+          guardian_consent_accepted_at?: string | null
           guardian_id: string
           id?: string
           invitation_expires_at?: string | null
@@ -1060,7 +1060,7 @@ export type Database = {
           emergency_contact_phone?: string | null
           full_name?: string
           gender?: string | null
-          guardian_consent_accepted_at?: string
+          guardian_consent_accepted_at?: string | null
           guardian_id?: string
           id?: string
           invitation_expires_at?: string | null
@@ -7390,6 +7390,15 @@ export type Database = {
       }
     }
     Functions: {
+      accept_dependent_invitation: {
+        Args: {
+          _actor: string
+          _ip: string
+          _share: boolean
+          _token_hash: string
+        }
+        Returns: boolean
+      }
       add_group_practice_doctor: {
         Args: {
           _email: string
@@ -7832,6 +7841,7 @@ export type Database = {
         Returns: Json
       }
       group_practice_members: { Args: { _practice_id: string }; Returns: Json }
+      has_active_patient_consent: { Args: { _user: string }; Returns: boolean }
       has_permission: {
         Args: {
           _permission: Database["public"]["Enums"]["app_permission"]
@@ -8077,6 +8087,15 @@ export type Database = {
         Args: { _appointment_id: string }
         Returns: undefined
       }
+      record_privacy_consent: {
+        Args: {
+          _actor: string
+          _dependent: string
+          _ip: string
+          _types: string[]
+        }
+        Returns: boolean
+      }
       record_referral_click: {
         Args: { _code: string; _referer?: string; _user_agent?: string }
         Returns: undefined
@@ -8215,6 +8234,10 @@ export type Database = {
           prescription_number: string
           status: string
         }[]
+      }
+      withdraw_privacy_consent: {
+        Args: { _dependent?: string }
+        Returns: number
       }
     }
     Enums: {

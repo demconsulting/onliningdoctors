@@ -1,10 +1,9 @@
 import { ageOn } from "../_shared/dependantAge.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { z } from "npm:zod@3.25.76";
+import { digestToken } from "../_shared/privacy.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -29,11 +28,9 @@ Deno.serve(async (req) => {
     const guardianId = userData.user.id;
     const guardianName = userData.user.user_metadata?.full_name || userData.user.email || "Your family member";
 
-    const body = await req.json();
-    const dependentId = body?.dependent_id;
-    if (!dependentId || typeof dependentId !== "string") {
-      return json({ error: "dependent_id is required" }, 400);
-    }
+    const parsed = z.object({ dependent_id: z.string().uuid() }).safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return json({ error: "Valid dependent_id required" }, 400);
+    const dependentId = parsed.data.dependent_id;
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
 
@@ -47,19 +44,23 @@ Deno.serve(async (req) => {
     if (depErr || !dep) return json({ error: "Dependent not found" }, 404);
     const age = ageOn(dep.date_of_birth);
     if (!Number.isFinite(age) || age < 18) return json({ error: "Minor dependents do not need a login" }, 400);
+    if (dep.linked_user_id) return json({ error: "Dependent is already linked" }, 400);
     if (!dep.email) return json({ error: "Dependent has no email" }, 400);
     if (!dep.allow_login) return json({ error: "Login is not enabled for this dependent" }, 400);
 
     // Generate token
     const token = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
-    await admin
+    const { error: updateError } = await admin
       .from("dependents")
       .update({
-        invitation_token: token,
+        invitation_token_hash: await digestToken(token),
+        invitation_expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
         invitation_sent_at: new Date().toISOString(),
         invitation_status: "pending",
       })
       .eq("id", dependentId);
+
+    if (updateError) return json({ error: "Invitation could not be saved" }, 500);
 
     const acceptUrl = `${SITE_URL}/dependent-invite?token=${token}`;
 
@@ -75,7 +76,7 @@ Deno.serve(async (req) => {
           </p>
           <p style="color:#1f2937; font-size:15px; line-height:1.6;">
             Click the button below to create your password and accept the invitation.
-            You'll also be asked whether you consent to share your medical records with your family account holder.
+            This link expires after seven days. You'll also be asked whether you consent to share your medical records with your family account holder.
           </p>
           <p style="text-align:center; margin:28px 0;">
             <a href="${acceptUrl}" style="background:#0d9488; color:#fff; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:600; display:inline-block;">Accept invitation</a>
@@ -102,14 +103,13 @@ Deno.serve(async (req) => {
     });
 
     if (!resendRes.ok) {
-      const errText = await resendRes.text();
-      console.error("Resend error:", errText);
+
       return json({ error: "Failed to send invitation email." }, 500);
     }
 
     return json({ success: true });
   } catch (err) {
-    console.error("invite-dependent error:", err);
+
     return json({ error: "An internal error occurred. Please try again." }, 500);
   }
 });

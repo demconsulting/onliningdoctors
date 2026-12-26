@@ -254,6 +254,13 @@ serve(async (req) => {
         );
       }
 
+      const { data: consentActive, error: consentError } = await serverFeeClient.rpc("has_active_patient_consent", { _user: user.id });
+      if (consentError || consentActive !== true) {
+        return new Response(JSON.stringify({ error: "Active healthcare consent required. Review consent before paying." }), {
+          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
       if (apptRow.doctor_id !== doctor_id) {
         return new Response(
           JSON.stringify({ error: "Doctor mismatch for appointment" }),

@@ -260,9 +260,12 @@ const BookAppointment = ({ user, onBooked, preselectDoctorId, preselectAt, prese
       return;
     }
 
-    // Store consent if needed
-    if ((window as any).__storePatientConsent) {
+    try {
+      if (!(window as any).__storePatientConsent) throw new Error("Please review your consent before booking.");
       await (window as any).__storePatientConsent();
+    } catch (error: any) {
+      toast({ variant: "destructive", title: "Consent required", description: error.message });
+      return;
     }
 
     const selectedDoc = doctors.find(d => d.profile_id === selectedDoctor);

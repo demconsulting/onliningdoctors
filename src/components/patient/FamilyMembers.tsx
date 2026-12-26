@@ -186,14 +186,15 @@ const FamilyMembers = ({ user }: FamilyMembersProps) => {
         if (error) throw error;
         dependentId = data.id;
 
-        // Record guardian authority consent
-        await supabase.from("dependent_consents").insert({
-          dependent_id: dependentId,
-          user_id: user.id,
-          consent_type: "guardian_authority",
-          consent_text: CONSENT_TEXT_GUARDIAN,
-          consent_version: "1.0",
-        });
+      }
+      if (consentChecked) {
+        const { data, error } = await supabase.functions.invoke("privacy-data", { body: {
+          action: "record_consent", dependent_id: dependentId, types: ["guardian_authority"],
+        } });
+        if (error || data?.error || !data?.success) {
+          setEditing({ ...payload, id: dependentId } as Dependent);
+          throw new Error("Family details saved, but guardian consent could not be recorded. Please try again.");
+        }
       }
 
       const { error: medicalError } = await supabase.rpc("save_dependent_medical_info", {

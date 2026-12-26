@@ -8,7 +8,7 @@ export interface GeoInfo {
   currencySymbol: string;
 }
 
-const STORAGE_KEY = "detected_geo";
+const STORAGE_KEY = "detected_geo_headers_v2";
 
 export function useGeoLocation() {
   const [geo, setGeo] = useState<GeoInfo | null>(() => {

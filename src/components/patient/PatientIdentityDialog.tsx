@@ -64,7 +64,7 @@ const PatientIdentityDialog = ({ user, open, onOpenChange, onSubmitted }: Patien
       const identity = Array.isArray(identityResult.data) ? identityResult.data[0] : identityResult.data;
       if (identity?.id_type === "national_id" || identity?.id_type === "passport") setIdType(identity.id_type);
       setCountryCode(normalizeIdentityCountry(identity?.id_country_code) || "ZA");
-      setIdNumber(identity?.id_number || "");
+      setIdNumber("");
       setStatus((statusResult.data as IdentityStatus) || "not_uploaded");
       setLoading(false);
     });
@@ -100,15 +100,13 @@ const PatientIdentityDialog = ({ user, open, onOpenChange, onSubmitted }: Patien
       });
       uploadedPath = uploaded.path;
 
-      const { error: submissionError } = await supabase.rpc("submit_patient_identity", {
-        _id_type: details.idType,
-        _id_country_code: details.countryCode,
-        _id_number: details.idNumber,
-        _file_name: uploaded.fileName,
-        _file_path: uploaded.path,
-        _mime_type: uploaded.mimeType,
-        _file_size: uploaded.size,
+      const { data: submission, error: requestError } = await supabase.functions.invoke("privacy-data", {
+        body: { action: "submit_identity",
+          identity: { id_type: details.idType, id_country_code: details.countryCode, id_number: details.idNumber },
+          file_name: uploaded.fileName, file_path: uploaded.path, mime_type: uploaded.mimeType, file_size: uploaded.size,
+        },
       });
+      const submissionError = requestError || (submission?.error ? new Error(submission.error) : null);
 
       if (submissionError) {
         await supabase.storage.from("patient-documents").remove([uploaded.path]);

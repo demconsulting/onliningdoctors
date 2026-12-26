@@ -21,6 +21,7 @@ const ProfileEdit = lazy(() => import("@/components/patient/ProfileEdit"));
 const MedicalInfo = lazy(() => import("@/components/patient/MedicalInfo"));
 const DocumentUpload = lazy(() => import("@/components/patient/DocumentUpload"));
 const MedicalAidDetails = lazy(() => import("@/components/patient/MedicalAidDetails"));
+const ConsentSettings = lazy(() => import("@/components/patient/ConsentSettings"));
 const ReferralCenter = lazy(() => import("@/components/referrals/ReferralCenter"));
 
 const TabFallback = () => (
@@ -133,7 +134,7 @@ const Dashboard = () => {
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4 sm:space-y-6">
           {/* Mobile: 3-col wrapping grid (2 rows) — no horizontal scroll. Desktop: single row. */}
-          <TabsList className="grid h-auto w-full grid-cols-3 gap-1 sm:grid-cols-4 lg:grid-cols-8">
+          <TabsList className="grid h-auto w-full grid-cols-3 gap-1 sm:grid-cols-4 lg:grid-cols-9">
             <TabsTrigger value="appointments" className="gap-1.5 whitespace-nowrap">
               <Calendar className="h-4 w-4" /> <span className="truncate">Appointments</span>
             </TabsTrigger>
@@ -158,6 +159,7 @@ const Dashboard = () => {
             <TabsTrigger value="referrals" className="gap-1.5 whitespace-nowrap">
               <Gift className="h-4 w-4" /> Referrals
             </TabsTrigger>
+            <TabsTrigger value="settings">Settings</TabsTrigger>
           </TabsList>
 
           <TabsContent value="appointments">
@@ -194,6 +196,7 @@ const Dashboard = () => {
               <DocumentUpload user={user} />
             </Suspense>
           </TabsContent>
+          <TabsContent value="settings"><Suspense fallback={<TabFallback />}><ConsentSettings userId={user.id} /></Suspense></TabsContent>
           <TabsContent value="referrals">
             <Suspense fallback={<TabFallback />}>
               <ReferralCenter user={user} />

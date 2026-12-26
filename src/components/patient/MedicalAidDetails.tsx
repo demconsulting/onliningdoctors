@@ -173,13 +173,12 @@ const MedicalAidDetails = ({ user }: { user: User }) => {
   const [member, setMember] = useState<any>({ full_name: "", id_number: "", date_of_birth: "" });
 
   const load = async () => {
-    const [{ data: r }, { data: d }, { data: profile }, { data: identity }] = await Promise.all([
+    const [{ data: r }, { data: d }, { data: profile }] = await Promise.all([
       db.from("patient_medical_aid").select("*").eq("patient_id", user.id),
       supabase.from("dependents").select("id, full_name, relationship").eq("guardian_id", user.id).order("full_name"),
       supabase.from("profiles").select("full_name, date_of_birth").eq("id", user.id).maybeSingle(),
-      supabase.rpc("get_my_identity"),
     ]);
-    setRows(r || []); setDependents(d || []); setMember({ ...profile, id_number: identity?.[0]?.id_number || "" }); setLoading(false);
+    setRows(r || []); setDependents(d || []); setMember({ ...profile, id_number: "" }); setLoading(false);
   };
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [user.id]);
 

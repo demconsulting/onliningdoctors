@@ -1,11 +1,8 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
-};
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { requestCountry } from "../_shared/privacy.ts";
 
 // Hardcoded fallback in case DB is unreachable
 const FALLBACK_CURRENCIES: Record<string, { currency: string; currencySymbol: string }> = {
@@ -24,22 +21,10 @@ serve(async (req) => {
   }
 
   try {
-    // Detect country via ip-api
-    // Use HTTPS endpoint to prevent MITM tampering of the country/currency response.
-    const ipRes = await fetch("https://ipapi.co/json/");
-    
-    let countryCode = "ZA";
-    let countryName = "South Africa";
-
-    if (ipRes.ok) {
-      const data = await ipRes.json();
-      // ipapi.co returns { country_code, country_name, ... }; ip-api.com returned { countryCode, country }
-      const code = data.country_code || data.countryCode;
-      if (code) {
-        countryCode = code;
-        countryName = data.country_name || data.country || countryCode;
-      }
-    }
+    const headerCountry = requestCountry(req.headers);
+    // External Supabase may not supply a country header. Use an explicit SA default, never an IP lookup service.
+    const countryCode = headerCountry || "ZA";
+    let countryName = countryCode === "ZA" ? "South Africa" : countryCode;
 
     // Try to get currency from the countries table
     let currencyInfo = { currency: "USD", currencySymbol: "$" };
@@ -72,6 +57,7 @@ serve(async (req) => {
       JSON.stringify({
         countryCode,
         countryName,
+        detectedFromHeaders: !!headerCountry,
         ...currencyInfo,
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }

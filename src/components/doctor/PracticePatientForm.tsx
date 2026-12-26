@@ -64,54 +64,22 @@ const PracticePatientForm = ({ open, onOpenChange, editing, userId, practiceId, 
     }
     setSaving(true);
     try {
-      let id_number_hash: string | null = null;
-      let id_last_four: string | null = null;
-      const idNumberRaw = form.id_number.trim();
-      if (idNumberRaw) {
-        const { data: hashData, error: hashErr } = await supabase.rpc("hash_identifier", {
-          _id_type: form.id_type,
-          _id_value: idNumberRaw,
-          _country: form.id_country_code || null,
-        });
-        if (hashErr) throw hashErr;
-        id_number_hash = hashData as string;
-        id_last_four = idNumberRaw.replace(/[^A-Za-z0-9]/g, "").slice(-4).toUpperCase();
-      }
-
-      const payload: any = {
-        full_name: form.full_name.trim(),
-        phone: form.phone || null,
-        email: form.email || null,
-        date_of_birth: form.date_of_birth || null,
-        gender: form.gender || null,
-        id_type: idNumberRaw ? form.id_type : null,
-        id_country_code: form.id_country_code || null,
-        allergies: form.allergies || null,
-        chronic_conditions: form.chronic_conditions || null,
-        medical_notes: form.medical_notes || null,
+      const raw = form.id_number.trim();
+      const country = (form.id_country_code || "ZA").trim();
+      const payload = {
+        full_name: form.full_name.trim(), phone: form.phone || null, email: form.email || null,
+        date_of_birth: form.date_of_birth || null, gender: form.gender || null,
+        allergies: form.allergies || null, chronic_conditions: form.chronic_conditions || null, medical_notes: form.medical_notes || null,
+        ...(!editing ? { address: form.address || null, emergency_contact_name: form.emergency_contact_name || null, emergency_contact_phone: form.emergency_contact_phone || null } : {}),
       };
-      if (idNumberRaw) {
-        payload.id_number_hash = id_number_hash;
-        payload.id_last_four = id_last_four;
-      }
-      if (!editing) {
-        payload.address = form.address || null;
-        payload.emergency_contact_name = form.emergency_contact_name || null;
-        payload.emergency_contact_phone = form.emergency_contact_phone || null;
-        payload.created_by = userId;
-        payload.doctor_id = userId;
-        payload.practice_id = practiceId;
-      }
-
-      if (editing) {
-        const { error } = await supabase.from("practice_patients").update(payload).eq("id", editing.id);
-        if (error) throw error;
-        toast({ title: "Patient updated" });
-      } else {
-        const { error } = await supabase.from("practice_patients").insert(payload);
-        if (error) throw error;
-        toast({ title: "Patient added" });
-      }
+      const { data, error } = await supabase.functions.invoke("privacy-data", { body: {
+        action: "save_practice_patient", patient_id: editing?.id, practice_id: practiceId,
+        patient: payload,
+        ...(raw ? { identity: { id_type: form.id_type, id_country_code: country.toLowerCase() === "south africa" ? "ZA" : country.toUpperCase(), id_number: raw } } : {}),
+      } });
+      if (error || data?.error) throw error || new Error(data.error);
+      setForm(previous => ({ ...previous, id_number: "" }));
+      toast({ title: editing ? "Patient updated" : "Patient added" });
       onSaved();
     } catch (e: any) {
       toast({ variant: "destructive", title: "Save failed", description: e.message });

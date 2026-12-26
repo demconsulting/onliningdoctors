@@ -1,0 +1,50 @@
+ALTER TABLE public.dependents ALTER COLUMN guardian_consent_accepted_at DROP NOT NULL, ALTER COLUMN guardian_consent_accepted_at DROP DEFAULT;
+REVOKE INSERT,UPDATE,DELETE ON public.patient_consents,public.dependent_consents FROM anon,authenticated;
+CREATE OR REPLACE FUNCTION public.record_privacy_consent(_actor uuid,_dependent uuid,_types text[],_ip text) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ DECLARE t text; txt text; BEGIN
+IF auth.role() IS DISTINCT FROM 'service_role' OR _actor IS NULL THEN RAISE EXCEPTION 'Server only'; END IF;
+IF _dependent IS NOT NULL AND NOT EXISTS(SELECT 1 FROM dependents WHERE id=_dependent AND guardian_id=_actor) THEN RAISE EXCEPTION 'Guardian access required'; END IF;
+IF cardinality(_types) NOT BETWEEN 1 AND 3 THEN RAISE EXCEPTION 'Invalid consent'; END IF;
+FOREACH t IN ARRAY _types LOOP
+IF (_dependent IS NULL AND t NOT IN ('non_emergency_acknowledgement','telemedicine_consent')) OR (_dependent IS NOT NULL AND t<>'guardian_authority') THEN RAISE EXCEPTION 'Invalid consent type'; END IF;
+txt:=CASE t WHEN 'non_emergency_acknowledgement' THEN 'I confirm that I am seeking care for a non-emergency condition. I understand that Doctors Onlining does not provide emergency medical services and that in case of an emergency I must call 10177 or visit a healthcare facility immediately.' WHEN 'telemedicine_consent' THEN 'I consent to receiving healthcare services via telemedicine, including the electronic sharing of my health information, in accordance with South African healthcare regulations.' ELSE 'I confirm that I am authorised to act as guardian and consent to healthcare processing for this dependant.' END;
+IF _dependent IS NULL THEN INSERT INTO patient_consents(user_id,consent_type,consent_version,consent_text,ip_address) VALUES(_actor,t,'1.0',txt,_ip);
+ELSE INSERT INTO dependent_consents(dependent_id,user_id,consent_type,consent_text,consent_version,ip_address) VALUES(_dependent,_actor,t,txt,'1.0',_ip); UPDATE dependents SET guardian_consent_accepted_at=now() WHERE id=_dependent; END IF;
+END LOOP; RETURN true; END $$;
+REVOKE ALL ON FUNCTION public.record_privacy_consent(uuid,uuid,text[],text) FROM PUBLIC,anon,authenticated; GRANT EXECUTE ON FUNCTION public.record_privacy_consent(uuid,uuid,text[],text) TO service_role;
+CREATE OR REPLACE FUNCTION public.withdraw_privacy_consent(_dependent uuid DEFAULT NULL) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ DECLARE n integer; is_guardian boolean; BEGIN
+IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required'; END IF;
+IF _dependent IS NULL THEN UPDATE patient_consents SET withdrawn_at=now() WHERE user_id=auth.uid() AND withdrawn_at IS NULL; GET DIAGNOSTICS n=ROW_COUNT;
+ELSE SELECT guardian_id=auth.uid() INTO is_guardian FROM dependents WHERE id=_dependent AND (guardian_id=auth.uid() OR linked_user_id=auth.uid()); IF NOT FOUND THEN RAISE EXCEPTION 'Not authorised'; END IF;
+UPDATE dependent_consents SET withdrawn_at=now() WHERE dependent_id=_dependent AND user_id=auth.uid() AND withdrawn_at IS NULL AND (NOT is_guardian OR consent_type='guardian_authority'); GET DIAGNOSTICS n=ROW_COUNT;
+IF is_guardian THEN UPDATE dependents SET guardian_consent_accepted_at=NULL WHERE id=_dependent; ELSE UPDATE dependents SET consent_accepted_at=NULL,consent_version=NULL WHERE id=_dependent; END IF;
+END IF;
+INSERT INTO audit_logs(user_id,action,table_name,record_id,details) VALUES(auth.uid(),'withdraw_consent',CASE WHEN _dependent IS NULL THEN 'patient_consents' ELSE 'dependent_consents' END,coalesce(_dependent,auth.uid())::text,jsonb_build_object('withdrawn_count',n)); RETURN n; END $$;
+REVOKE ALL ON FUNCTION public.withdraw_privacy_consent(uuid) FROM PUBLIC,anon; GRANT EXECUTE ON FUNCTION public.withdraw_privacy_consent(uuid) TO authenticated;
+CREATE OR REPLACE FUNCTION public.has_active_patient_consent(_user uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$ SELECT count(DISTINCT consent_type)=2 FROM patient_consents WHERE user_id=_user AND consent_version='1.0' AND withdrawn_at IS NULL AND consent_type IN ('telemedicine_consent','non_emergency_acknowledgement') $$;
+REVOKE ALL ON FUNCTION public.has_active_patient_consent(uuid) FROM PUBLIC,anon; GRANT EXECUTE ON FUNCTION public.has_active_patient_consent(uuid) TO authenticated,service_role;
+CREATE OR REPLACE FUNCTION private.guard_dependent_privacy() RETURNS trigger LANGUAGE plpgsql SET search_path=public AS $$ BEGIN
+IF auth.role()='service_role' OR coalesce(current_setting('app.consent_withdraw',true),'')='on' THEN RETURN NEW; END IF;
+IF TG_OP='INSERT' THEN IF NEW.linked_user_id IS NOT NULL OR NEW.invitation_token_hash IS NOT NULL OR NEW.invitation_expires_at IS NOT NULL OR NEW.consent_accepted_at IS NOT NULL THEN RAISE EXCEPTION 'Use secure invitation service'; END IF; NEW.guardian_consent_accepted_at:=NULL;
+ELSE IF NEW.linked_user_id IS DISTINCT FROM OLD.linked_user_id OR NEW.invitation_token_hash IS DISTINCT FROM OLD.invitation_token_hash OR NEW.invitation_expires_at IS DISTINCT FROM OLD.invitation_expires_at OR NEW.invitation_status IS DISTINCT FROM OLD.invitation_status OR NEW.consent_accepted_at IS DISTINCT FROM OLD.consent_accepted_at OR NEW.consent_version IS DISTINCT FROM OLD.consent_version OR NEW.guardian_consent_accepted_at IS DISTINCT FROM OLD.guardian_consent_accepted_at THEN RAISE EXCEPTION 'Use secure invitation or consent service'; END IF; END IF; RETURN NEW; END $$;
+CREATE TRIGGER guard_dependent_privacy BEFORE INSERT OR UPDATE ON public.dependents FOR EACH ROW EXECUTE FUNCTION private.guard_dependent_privacy();
+DO $$ DECLARE d text; BEGIN SELECT pg_get_functiondef('public.withdraw_privacy_consent(uuid)'::regprocedure) INTO d; EXECUTE replace(d,'IF auth.uid() IS NULL THEN','PERFORM set_config(''app.consent_withdraw'',''on'',true); IF auth.uid() IS NULL THEN'); END $$;
+CREATE OR REPLACE FUNCTION public.accept_dependent_invitation(_actor uuid,_token_hash text,_share boolean,_ip text) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ DECLARE d dependents%ROWTYPE; actor_email text; BEGIN
+IF auth.role() IS DISTINCT FROM 'service_role' OR _actor IS NULL THEN RAISE EXCEPTION 'Server only'; END IF;
+SELECT * INTO d FROM dependents WHERE invitation_token_hash=_token_hash AND invitation_status='pending' AND invitation_expires_at>now() AND allow_login AND linked_user_id IS NULL FOR UPDATE;
+IF NOT FOUND THEN RAISE EXCEPTION 'Invitation invalid, expired or already used'; END IF;
+SELECT email INTO actor_email FROM auth.users WHERE id=_actor AND email_confirmed_at IS NOT NULL;
+IF actor_email IS NULL OR lower(actor_email) IS DISTINCT FROM lower(d.email) THEN RAISE EXCEPTION 'Sign in with the verified invited email'; END IF;
+UPDATE dependents SET linked_user_id=_actor,invitation_status='accepted',invitation_token_hash=NULL,invitation_expires_at=NULL,consent_accepted_at=CASE WHEN _share THEN now() END,consent_version=CASE WHEN _share THEN '1.0' END WHERE id=d.id;
+INSERT INTO dependent_consents(dependent_id,user_id,consent_type,consent_text,ip_address) VALUES(d.id,_actor,'adult_invitation_accepted','I accept the invitation to link my account to this family group.',_ip);
+IF _share THEN INSERT INTO dependent_consents(dependent_id,user_id,consent_type,consent_text,ip_address) VALUES(d.id,_actor,'adult_share_records','I consent to share my medical records, consultation notes and prescriptions with the family account holder who invited me. I understand I can revoke this from my own account at any time.',_ip); END IF;
+INSERT INTO audit_logs(user_id,action,table_name,record_id,details) VALUES(_actor,'accept_dependent_invitation','dependents',d.id::text,jsonb_build_object('share_records',_share)); RETURN true; END $$;
+REVOKE ALL ON FUNCTION public.accept_dependent_invitation(uuid,text,boolean,text) FROM PUBLIC,anon,authenticated; GRANT EXECUTE ON FUNCTION public.accept_dependent_invitation(uuid,text,boolean,text) TO service_role;
+CREATE OR REPLACE FUNCTION private.require_booking_consent() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ BEGIN
+IF NEW.patient_id IS NOT NULL AND NEW.appointment_type IS DISTINCT FROM 'offline' THEN
+IF NOT public.has_active_patient_consent(NEW.patient_id) THEN RAISE EXCEPTION 'Active non-emergency and telemedicine consent required'; END IF;
+IF NEW.dependent_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM dependents d WHERE d.id=NEW.dependent_id AND (d.linked_user_id=NEW.patient_id OR (d.guardian_id=NEW.patient_id AND EXISTS(SELECT 1 FROM dependent_consents dc WHERE dc.dependent_id=d.id AND dc.user_id=d.guardian_id AND dc.consent_type='guardian_authority' AND dc.withdrawn_at IS NULL)))) THEN RAISE EXCEPTION 'Active guardian authority consent required'; END IF;
+END IF; RETURN NEW; END $$;
+CREATE TRIGGER require_booking_consent BEFORE INSERT ON public.appointments FOR EACH ROW EXECUTE FUNCTION private.require_booking_consent();
+CREATE OR REPLACE FUNCTION private.require_patient_participation_consent() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ BEGIN IF auth.uid() IS NOT NULL AND EXISTS(SELECT 1 FROM appointments a LEFT JOIN dependents d ON d.id=a.dependent_id WHERE a.id=NEW.appointment_id AND (a.patient_id=auth.uid() OR d.guardian_id=auth.uid() OR d.linked_user_id=auth.uid())) AND NOT has_active_patient_consent(auth.uid()) THEN RAISE EXCEPTION 'Active telemedicine consent required'; END IF; RETURN NEW; END $$;
+CREATE TRIGGER require_patient_participation_consent BEFORE INSERT ON public.webrtc_signaling_messages FOR EACH ROW EXECUTE FUNCTION private.require_patient_participation_consent();
+CREATE TRIGGER require_patient_participation_consent BEFORE INSERT ON public.consultation_messages FOR EACH ROW EXECUTE FUNCTION private.require_patient_participation_consent();

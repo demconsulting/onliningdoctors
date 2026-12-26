@@ -26,20 +26,12 @@ const ConsentCheckboxes = ({ userId, onConsentGiven }: ConsentCheckboxesProps) =
 
   // Check if user already has valid consent for this version
   useEffect(() => {
-    supabase
-      .from("patient_consents")
-      .select("id")
-      .eq("user_id", userId)
-      .eq("consent_version", CONSENT_VERSION)
-      .eq("consent_type", "non_emergency_acknowledgement")
-      .limit(1)
-      .then(({ data }) => {
-        if (data && data.length > 0) {
-          setAlreadyConsented(true);
-          onConsentGiven(true);
-        }
-        setLoading(false);
-      });
+    supabase.rpc("has_active_patient_consent", { _user: userId }).then(({ data, error }) => {
+      const active = !error && data === true;
+      setAlreadyConsented(active);
+      onConsentGiven(active);
+      setLoading(false);
+    });
   }, [userId, onConsentGiven]);
 
   useEffect(() => {
@@ -49,44 +41,27 @@ const ConsentCheckboxes = ({ userId, onConsentGiven }: ConsentCheckboxesProps) =
   }, [nonEmergency, telemedicine, alreadyConsented, onConsentGiven]);
 
   const storeConsent = async () => {
-    // Get IP address (best effort)
-    let ipAddress: string | null = null;
-    try {
-      const res = await fetch("https://api.ipify.org?format=json");
-      const data = await res.json();
-      ipAddress = data.ip;
-    } catch {}
-
-    const consents = [
-      {
-        user_id: userId,
-        consent_type: "non_emergency_acknowledgement",
-        consent_version: CONSENT_VERSION,
-        consent_text: NON_EMERGENCY_TEXT,
-        ip_address: ipAddress,
-      },
-      {
-        user_id: userId,
-        consent_type: "telemedicine_consent",
-        consent_version: CONSENT_VERSION,
-        consent_text: TELEMEDICINE_TEXT,
-        ip_address: ipAddress,
-      },
-    ];
-
-    await supabase.from("patient_consents").insert(consents);
+    if (alreadyConsented) {
+      const { data, error } = await supabase.rpc("has_active_patient_consent", { _user: userId });
+      if (error || data !== true) {
+        setAlreadyConsented(false);
+        onConsentGiven(false);
+        throw new Error("Consent is no longer active. Please review the consent boxes again.");
+      }
+      return;
+    }
+    if (!nonEmergency || !telemedicine) throw new Error("Please tick both consent boxes.");
+    const { data, error } = await supabase.functions.invoke("privacy-data", { body: {
+      action: "record_consent", types: ["non_emergency_acknowledgement", "telemedicine_consent"],
+    } });
+    if (error || data?.error || !data?.success) throw new Error("Consent could not be saved. Please try again.");
+    setAlreadyConsented(true);
   };
 
-  // Expose storeConsent method
   useEffect(() => {
-    if (nonEmergency && telemedicine && !alreadyConsented) {
-      // Store will be called when booking proceeds
-      (window as any).__storePatientConsent = storeConsent;
-    }
-    return () => {
-      delete (window as any).__storePatientConsent;
-    };
-  }, [nonEmergency, telemedicine, alreadyConsented]);
+    (window as any).__storePatientConsent = storeConsent;
+    return () => { delete (window as any).__storePatientConsent; };
+  }, [nonEmergency, telemedicine, alreadyConsented, userId]);
 
   if (loading) return null;
   if (alreadyConsented) return null;

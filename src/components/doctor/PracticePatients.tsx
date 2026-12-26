@@ -21,7 +21,7 @@ export interface PracticePatient {
   gender: string | null;
   id_type: string | null;
   id_country_code: string | null;
-  id_last_four: string | null;
+  id_reentry_required: boolean;
   allergies: string | null;
   chronic_conditions: string | null;
   medical_notes: string | null;
@@ -68,8 +68,7 @@ const PracticePatients = ({ user }: Props) => {
     return (
       p.full_name.toLowerCase().includes(s) ||
       (p.phone || "").toLowerCase().includes(s) ||
-      (p.email || "").toLowerCase().includes(s) ||
-      (p.id_last_four || "").includes(s)
+      (p.email || "").toLowerCase().includes(s)
     );
   });
 
@@ -115,7 +114,7 @@ const PracticePatients = ({ user }: Props) => {
                     )}
                   </div>
                   <p className="truncate text-xs text-muted-foreground">
-                    {[p.phone, p.email, p.date_of_birth, p.id_last_four && `ID •••${p.id_last_four}`].filter(Boolean).join(" · ")}
+                    {[p.phone, p.email, p.date_of_birth, p.id_reentry_required && "ID needs re-entry"].filter(Boolean).join(" · ")}
                   </p>
                 </div>
                 <div className="flex gap-2">

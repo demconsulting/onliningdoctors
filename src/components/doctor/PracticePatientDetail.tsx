@@ -52,9 +52,7 @@ const PracticePatientDetail = ({ patient, onOpenChange }: Props) => {
             <h4 className="font-semibold text-foreground">Contact</h4>
             <p className="text-muted-foreground">{patient.phone || "—"} · {patient.email || "—"}</p>
             <p className="text-muted-foreground">DOB: {patient.date_of_birth || "—"} · Gender: {patient.gender || "—"}</p>
-            {patient.id_last_four && (
-              <p className="text-muted-foreground">{patient.id_type === "passport" ? "Passport" : "ID"} •••{patient.id_last_four} ({patient.id_country_code || "—"})</p>
-            )}
+            {patient.id_reentry_required && <p className="text-muted-foreground">Re-enter the ID to enable secure patient matching.</p>}
           </section>
 
           <section>
